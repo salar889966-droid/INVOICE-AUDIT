@@ -1,0 +1,3 @@
+shipment_id,shipped_date,service,actual_weight_kg,remote_area,cancelled
+PKG-001,2026-10-28,STANDARD,2.00,false,false
+PKG-002,2026-10-29,STANDARD,1.00,false,false
