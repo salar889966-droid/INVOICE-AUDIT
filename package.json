@@ -1,0 +1,1 @@
+{"name":"operant-carrier-audit","version":"0.2.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test","check":"node --check server.mjs && node --check mvp/audit-engine.mjs"},"engines":{"node":">=20"}}
