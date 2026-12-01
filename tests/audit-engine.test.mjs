@@ -31,3 +31,8 @@ test("CSV export includes flag codes", () => {
   assert.match(output, /flag_codes/);
   assert.match(output, /weight_mismatch/);
 });
+
+test("CSV export prefixes spreadsheet formulas", () => {
+  const rows = runAudit({ invoices: [{ invoice_number: "=CMD()", shipment_id: "X", service: "UNKNOWN", total_charge_eur: 0 }], shipments: [], tariffs: [] }).rows;
+  assert.match(downloadCsv(rows), /"'=CMD\(\)"/);
+});
