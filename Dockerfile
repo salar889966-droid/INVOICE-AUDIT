@@ -4,11 +4,15 @@ ENV NODE_ENV=production \
     DB_PATH=/data/carrieraudit.sqlite
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN mkdir -p /data /app/tests
+RUN mkdir -p /data /app/tests /app/scripts
 COPY mvp ./mvp
 COPY server.mjs.gz ./server.mjs.gz
 COPY mvp/portal.html.gz ./mvp/portal.html.gz
 COPY mvp/audit-engine.mjs.gz ./mvp/audit-engine.mjs.gz
-RUN node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)));fs.rmSync(src)}"
+COPY release ./release
+COPY scripts/materialise-pilot-first-run.mjs ./scripts/materialise-pilot-first-run.mjs
+RUN node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)));fs.rmSync(src)}" \
+    && node scripts/materialise-pilot-first-run.mjs \
+    && node scripts/apply-pilot-bootstrap.mjs
 EXPOSE 3000
-CMD ["npm","start"]
+CMD ["node","server.mjs"]

@@ -13,12 +13,14 @@ The platform owner is the initial `ceo@elite-filing.com` bootstrap account in th
 
 ## First platform-owner access
 
-1. Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` and `BOOTSTRAP_ORG_NAME` in Railway Variables before first start.
-2. Generate a unique password of at least 16 characters. Never reuse the Railway account password.
-3. Open `/portal` on the application domain and sign in.
-4. Change the bootstrap password from **Account security**. This revokes other sessions.
-5. Remove `BOOTSTRAP_ADMIN_PASSWORD` from Railway Variables after the owner account is established.
-6. Keep `DATA_ENCRYPTION_KEY` in Railway Variables. Do not rotate/delete it without a formal key-rotation and backup procedure.
+1. On first deploy with an empty database, the service creates its encryption key on the persistent `/data` volume if no explicit key is supplied.
+2. Open the Railway service deployment/runtime logs and find the `platform_owner_setup_required` event.
+3. Open the `setupUrl` in that event within 24 hours.
+4. Set and confirm a password of at least 16 characters. The portal creates the platform owner and signs you in.
+5. The setup link is single-use. Keep it private; anyone who holds it before use can create the initial platform-owner account.
+6. If the link expires, restart/redeploy while no platform owner exists to issue a fresh link.
+
+For unrestricted production, use an external secrets manager for the encryption key and a separately protected backup. The pilot's auto-generated key file is stored on the same volume as the database and is a convenience for initial deployment, not the final key-management architecture.
 
 ## Create a customer tenant
 
@@ -56,7 +58,6 @@ The default retention is 90 days. Source CSV strings and detailed reconciliation
 ## Do not onboard until
 
 - The persistent Railway volume is mounted and a restore test has passed.
-- `DATA_ENCRYPTION_KEY` is configured and stored outside the repository.
-- The bootstrap password is removed after owner setup.
+- The generated/configured encryption key is retained safely and included in a verified backup recovery plan.
 - The customer-facing privacy notice, contract and processor terms have received legal review.
 - The customer accepts CSV-only, EUR-only calculation limits.

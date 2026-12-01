@@ -27,8 +27,9 @@ Database-level metadata such as organisation name, member email, invoice label, 
 - HTTP input: untrusted CSV and JSON; parsing is deterministic and does not execute formulas/macros.
 - Session cookie: opaque identifier only; the raw session token is never stored in SQLite.
 - Invitation URL: bearer credential; anyone holding the unexpired link can accept it. Send only to the intended email recipient and revoke if exposed.
-- Railway environment variables: secret store for bootstrap password and data-encryption key; never commit to GitHub.
-- Persistent volume: stores SQLite DB and WAL; restricted to the application service/runtime identity.
+- Railway runtime logs: the initial-owner setup URL is a temporary bearer credential; restrict log access and never place the URL in GitHub, tickets or chat.
+- Pilot encryption-key fallback: the 32-byte key is created in a 0600 file on the same persistent volume as SQLite. This prevents accidental loss across restarts but does not separate the key from the database's volume trust boundary.
+- Persistent volume: stores SQLite DB, WAL and pilot key file; restricted to the application service/runtime identity.
 
 ## Not yet implemented / not yet evidenced
 
@@ -39,7 +40,8 @@ Database-level metadata such as organisation name, member email, invoice label, 
 - Automated email verification or email delivery. Pilot invitations are copied and sent manually.
 - Full account export and verified hard deletion from backups.
 - Centralised WAF/bot protection configuration, alerting and operational on-call process.
+- External key-management service and separately held encryption-key recovery.
 
 ## Required before unrestricted production
 
-Complete a threat model review, independent penetration test, backup/restore exercise, subprocessor review, incident response tabletop, access-control review, key-management review, security logging/monitoring and legal review of processor terms. This document is not a security audit or compliance certification.
+Move the data-encryption key to an external secrets manager with independent recovery custody, complete a threat model review, independent penetration test, backup/restore exercise, subprocessor review, incident response tabletop, access-control review, key-management review, security logging/monitoring and legal review of processor terms. This document is not a security audit or compliance certification.

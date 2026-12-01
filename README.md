@@ -1,19 +1,25 @@
 # CarrierAudit by Operant Labs — controlled customer pilot
 
-**Release track: invite-only pilot.** The current code includes an authenticated customer workspace, isolated organisations, persistent audits and encrypted source/result payloads. This is not an unrestricted production approval, security certification or GDPR certification.
+**Release track: invite-only pilot.** The application includes an authenticated customer workspace, isolated organisations, persistent audits and encrypted source/result payloads. This is not an unrestricted production approval, security certification or GDPR certification.
 
 ## Live application
 
 - Public synthetic demo: https://carrieraudit-staging-production.up.railway.app/
 - Customer portal: https://carrieraudit-staging-production.up.railway.app/portal
 - Health: `/healthz`
-- Readiness (database and encryption configuration): `/readyz`
+- Readiness: `/readyz`
+
+## First platform-owner setup
+
+On first boot, when the configured platform-owner email does not yet exist, the service writes a single-use setup URL to the Railway runtime logs. The URL expires after 24 hours. Open it, set a password of at least 16 characters, and the portal creates the initial platform-owner account. The setup token is stored only as a hash and cannot be reused. Restrict access to deployment logs because the URL is a temporary bearer credential.
+
+For this closed pilot only, when `DATA_ENCRYPTION_KEY` is not configured, the application generates a 32-byte key once at `/data/.carrier-audit-encryption-key` on the persistent Railway volume and reuses it on restart. Do not remove or replace that file while encrypted records exist. The database and key file must be included in the same controlled backup set. This is a bootstrap fallback, not equivalent to an external secrets manager: before unrestricted production, move the key to a dedicated secret manager and retain a separately protected recovery copy.
 
 ## Customer onboarding
 
-The initial platform owner signs in to `/portal`. Under **Onboard a customer**, enter the customer organisation name and first owner's business email. CarrierAudit creates a separate organisation and returns a single-use owner invitation link that expires after 72 hours. Send the link to the intended customer contact through normal business email. The customer accepts it, chooses a password and enters their isolated workspace.
+The platform owner signs in to `/portal`. Under **Onboard a customer**, enter the customer organisation name and first owner's business email. CarrierAudit creates a separate organisation and returns a single-use owner invitation link that expires after 72 hours. Send it to the intended customer contact through normal business email.
 
-Customer owners can invite administrators, members and viewers. This pilot copies invitation links for manual delivery; no transactional-email service is connected. Do not post invitation URLs in public channels.
+Customer owners can invite administrators, members and viewers. Invitations are manual in this pilot; no transactional-email service is connected. Do not post invitation URLs in public channels.
 
 See [Customer onboarding](docs/CUSTOMER_ONBOARDING.md) and [Operations runbook](docs/OPERATIONS_RUNBOOK.md).
 
@@ -41,30 +47,26 @@ See [Customer onboarding](docs/CUSTOMER_ONBOARDING.md) and [Operations runbook](
 
 ## Local development
 
-Requires Node.js 22.13 or newer. The repository stores the deployment source as gzip-packed files to keep the bootstrap release compact. Materialise the source before running locally:
+Requires Node.js 22.13 or newer. Materialise the packed source before running locally:
 
 ```bash
 node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs'],['tests/platform.integration.test.mjs.gz','tests/platform.integration.test.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)))}"
-cp .env.example .env
-# Set DATA_ENCRYPTION_KEY to the output of: openssl rand -hex 32
-# Set a unique bootstrap password of at least 16 characters.
 npm install
+node scripts/materialise-pilot-first-run.mjs
+node scripts/apply-pilot-bootstrap.mjs
 npm test
 npm run check
 npm start
 ```
 
-Open `http://localhost:3000/` for the synthetic demo or `http://localhost:3000/portal` for the customer workspace.
-
 ## Railway requirements
 
 - Dockerfile deployment, Node.js 22, port 3000.
 - A persistent volume mounted at `/data` and a single application replica while SQLite is in use.
-- `DATA_ENCRYPTION_KEY`: unique 32-byte key (64 hex characters), stored only in Railway Variables. Losing this key makes stored audit payloads unrecoverable.
 - `APP_URL`: exact HTTPS origin, without a trailing slash.
-- Bootstrap owner email/password/org variables for first boot. Remove the bootstrap password after the owner changes it.
-- A tested volume backup and restore procedure before customer data is accepted.
+- `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ORG_NAME`; no PowerShell-generated password is required for first owner setup.
+- A controlled key/database backup and tested restore procedure before live customer data is accepted.
 
 ## Security and legal boundaries
 
-See [Security boundaries](docs/SECURITY_BOUNDARIES.md), [EU/UK readiness](docs/EU_UK_READINESS.md), [Deployment](docs/DEPLOYMENT.md), and [QA/release](docs/QA_RELEASE.md). Before processing live recipient personal data, complete legal review and the applicable processor terms, publish a privacy notice and retention policy, verify backups/restores, conduct an independent security review and add MFA/email verification/password recovery. Keep the service invite-only until those steps are complete.
+See [Security boundaries](docs/SECURITY_BOUNDARIES.md), [EU/UK readiness](docs/EU_UK_READINESS.md), [Deployment](docs/DEPLOYMENT.md), and [QA/release](docs/QA_RELEASE.md). Before processing live recipient personal data, complete legal review and the applicable processor terms, publish a privacy notice and retention policy, verify backups/restores, conduct an independent security review, add MFA/email verification/password recovery, and move encryption-key custody to an external secret manager. Keep the service invite-only until those steps are complete.
