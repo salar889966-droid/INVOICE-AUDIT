@@ -67,6 +67,6 @@ export function runAudit({ invoices = [], shipments = [], tariffs = [] }) {
 }
 export function downloadCsv(rows) {
   const headers = ["invoice_number","invoice_date","shipment_id","service","billed_weight_kg","billed_total_eur","expected_total_eur","variance_eur","candidate_variance_eur","flag_codes","flag_messages"];
-  const q = v => { let s = String(v ?? ""); if (/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const q = v => { let s = String(v ?? ""); if (/^[\s\u0000-\u001f]*[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   return [headers.map(q).join(","), ...rows.map(r => [r.invoiceNumber,r.invoiceDate,r.shipmentId,r.service,r.billedWeight,r.billedTotal.toFixed(2),r.expectedTotal == null ? "" : r.expectedTotal.toFixed(2),r.variance == null ? "" : r.variance.toFixed(2),r.candidateVariance.toFixed(2),r.flags.map(f => f.code).join("|"),r.flags.map(f => f.message).join(" | ")].map(q).join(","))].join("\r\n");
 }
