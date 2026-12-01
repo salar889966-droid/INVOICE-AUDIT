@@ -1,0 +1,2 @@
+service,included_weight_kg,base_rate_eur,extra_kg_rate_eur,fuel_pct,remote_fee_eur,tolerance_eur
+STANDARD,2.00,6.00,1.10,20,0.00,0.20
