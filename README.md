@@ -1,39 +1,58 @@
-# CarrierAudit by Operant Labs
+# CarrierAudit by Operant Labs — staging MVP
 
-Europe-wide standalone courier invoice auditing for e-commerce merchants.
+**Status: early staging prototype.** This is a working demonstration of the invoice-reconciliation workflow, not a production financial-audit service.
 
-> **Status: product specification / staging MVP preparation.** This repository does not yet represent a production-ready financial auditing service. No live carrier integrations, money-recovery guarantees, or compliance certifications are claimed.
+## Staging preview
 
-## Product scope
+https://carrieraudit-staging-production.up.railway.app
 
-Merchants upload:
-1. A courier invoice (CSV or XLSX).
-2. A shipment manifest (CSV or XLSX).
-3. Optionally, a carrier contract/tariff table.
+The Railway service is configured for the EU/EEA/UK product scope. The current calculation and presentation model is **EUR only**; country and currency configuration lists are not a substitute for complete multi-currency accounting support.
 
-CarrierAudit reconciles the files using deterministic rules, flags **potential discrepancies**, allows human review, and exports an audit evidence report.
+## Current prototype capabilities
 
-## Europe-wide design
+- Import three CSV files: carrier invoice, shipment manifest, and simplified tariff table.
+- Parse comma- or semicolon-delimited CSV and common decimal-comma values.
+- Match invoice shipment references to manifest rows.
+- Flag duplicate references, unmatched shipments, cancelled shipments, weight differences, missing tariff rules, arithmetic differences, and simplified tariff variances.
+- Review line-level flag explanations.
+- Export audit results as CSV, with spreadsheet-formula injection protection.
+- Health endpoint at `/healthz`; synthetic demo endpoint at `/api/demo`.
 
-The data model is country- and carrier-neutral. Initial country/currency configuration must support EU/EEA and UK operations. Currency is stored per organisation/audit/invoice and is never implicitly converted. Taxes/VAT remain separate from the net carrier charge. Localised decimal and date parsing is required.
+The browser interface processes selected CSV files locally in the browser. It does not submit those file selections to the server. The server-side JSON upload endpoint is disabled unless `DEMO_ACCESS_TOKEN` is explicitly configured.
 
-Target currencies: EUR, GBP, CHF, PLN, SEK, DKK, NOK, CZK, HUF, RON.
+## Run locally
 
-## Initial audit rules
+Requires Node.js 20 or newer.
 
-- Duplicate consignment or invoice references.
-- Invoice consignments absent from the shipment manifest.
-- Manifest shipments not present on the invoice.
-- Billed weight above manifest weight by a configurable tolerance.
-- Billed charge differs from a tariff-calculated expected charge by a configurable tolerance.
-- Unknown surcharge code.
-- Duplicate invoice line.
+```bash
+npm test
+npm run check
+npm start
+```
 
-An exception is a **potential discrepancy**, not an automatically confirmed overcharge. A merchant must review the evidence.
+Open http://localhost:3000.
 
-## Carrier support
+## Input CSV formats
 
-The first release supports generic CSV/XLSX imports and configurable carrier profiles/tariff tables. Native carrier APIs are not claimed until implemented and contractually/technically verified.
+**Carrier invoice** — required fields: `invoice_number`, `shipment_id`, `service`, `billed_weight_kg`, `base_charge_eur`, `fuel_surcharge_eur`, `remote_surcharge_eur`, `other_surcharge_eur`, `total_charge_eur`. Optional: `invoice_date`.
+
+**Shipment manifest** — required fields: `shipment_id`, `service`, `actual_weight_kg`; optional: `remote_area`, `cancelled`, `shipped_date`.
+
+**Contract tariff** — required fields: `service`, `included_weight_kg`, `base_rate_eur`, `extra_kg_rate_eur`, `fuel_pct`, `remote_fee_eur`, `tolerance_eur`.
+
+See the detailed import specification in [docs/IMPORT_SPECIFICATION.md](docs/IMPORT_SPECIFICATION.md).
+
+## Important limitations
+
+- CSV only; PDF, XLSX, EDI and carrier-native formats are not implemented in this prototype.
+- EUR-only calculation model; other currency codes are not yet implemented in the audit engine.
+- Simplified tariff formula only. No zone matrices, dimensional weight, minimum charges, contract amendments, fuel-index history, VAT rules, service-level credits or carrier-specific surcharge taxonomy.
+- No customer login, organisation tenancy, persistent database, durable file storage or production access-control layer.
+- The demo audit store is in-memory and resets on restart.
+- No live carrier API integration or automatic dispute submission.
+- A flagged result is a **potential discrepancy**, not proof of an overcharge or a guarantee of recovery.
+
+Do not upload confidential customer invoices or personal data. Production launch requires authentication, tenant isolation, storage controls, retention/deletion workflows, GDPR processor documentation, security testing and legal review.
 
 ## Documentation
 
@@ -48,10 +67,6 @@ The first release supports generic CSV/XLSX imports and configurable carrier pro
 - [Deployment and rollback](docs/DEPLOYMENT.md)
 - [Market and sources](docs/SOURCES.md)
 
-## Development status
-
-The repository is being prepared for a safe staging deployment. Do not upload real customer invoices or personal data until authentication, tenant isolation, retention, access controls, and processor terms have been reviewed and tested.
-
-## Branding
+## Working name
 
 CarrierAudit is a working product name. Trademark, company-name and domain clearance have not been completed.
