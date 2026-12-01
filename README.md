@@ -1,72 +1,70 @@
-# CarrierAudit by Operant Labs — staging MVP
+# CarrierAudit by Operant Labs — controlled customer pilot
 
-**Status: early staging prototype.** This is a working demonstration of the invoice-reconciliation workflow, not a production financial-audit service.
+**Release track: invite-only pilot.** The current code includes an authenticated customer workspace, isolated organisations, persistent audits and encrypted source/result payloads. This is not an unrestricted production approval, security certification or GDPR certification.
 
-## Staging preview
+## Live application
 
-https://carrieraudit-staging-production.up.railway.app
+- Public synthetic demo: https://carrieraudit-staging-production.up.railway.app/
+- Customer portal: https://carrieraudit-staging-production.up.railway.app/portal
+- Health: `/healthz`
+- Readiness (database and encryption configuration): `/readyz`
 
-The Railway service is configured for the EU/EEA/UK product scope. The current calculation and presentation model is **EUR only**; country and currency configuration lists are not a substitute for complete multi-currency accounting support.
+## Customer onboarding
 
-## Current prototype capabilities
+The initial platform owner signs in to `/portal`. Under **Onboard a customer**, enter the customer organisation name and first owner's business email. CarrierAudit creates a separate organisation and returns a single-use owner invitation link that expires after 72 hours. Send the link to the intended customer contact through normal business email. The customer accepts it, chooses a password and enters their isolated workspace.
 
-- Import three CSV files: carrier invoice, shipment manifest, and simplified tariff table.
-- Parse comma- or semicolon-delimited CSV and common decimal-comma values.
-- Match invoice shipment references to manifest rows.
-- Flag duplicate references, unmatched shipments, cancelled shipments, weight differences, missing tariff rules, arithmetic differences, and simplified tariff variances.
-- Review line-level flag explanations.
-- Export audit results as CSV, with spreadsheet-formula injection protection.
-- Health endpoint at `/healthz`; synthetic demo endpoint at `/api/demo`.
+Customer owners can invite administrators, members and viewers. This pilot copies invitation links for manual delivery; no transactional-email service is connected. Do not post invitation URLs in public channels.
 
-The browser interface processes selected CSV files locally in the browser. It does not submit those file selections to the server. The server-side JSON upload endpoint is disabled unless `DEMO_ACCESS_TOKEN` is explicitly configured.
+See [Customer onboarding](docs/CUSTOMER_ONBOARDING.md) and [Operations runbook](docs/OPERATIONS_RUNBOOK.md).
 
-## Run locally
+## Implemented controls and workflows
 
-Requires Node.js 20 or newer.
+- Password hashing with Node.js scrypt.
+- Opaque 256-bit session tokens stored as hashes; HttpOnly, SameSite=Strict cookies and expiry.
+- CSRF token and same-origin checks for state-changing routes.
+- Server-side organisation scoping on audit list, detail, export and delete operations.
+- Roles: owner, admin, member and viewer; API permissions are enforced server-side.
+- Single-use, time-limited invitations for customer owners and team members.
+- Password change revokes other active sessions.
+- SQLite persistence on a Railway volume, with one replica for this pilot.
+- AES-256-GCM encryption of source CSVs and detailed audit results before database persistence.
+- 90-day default audit retention, organisation audit events, formula-safe CSV exports.
+- CSV-only deterministic invoice/manifest/tariff reconciliation.
+
+## Calculation and import limits
+
+- CSV only; PDF, XLSX, EDI and native carrier integrations are not implemented.
+- EUR-only calculations; other currencies are not silently converted.
+- Simplified tariff formula only. Zones, dimensional weight, minimum charges, contract amendments, fuel-index histories, VAT and carrier-specific surcharge rules need further work.
+- A flag is a **potential discrepancy**, not proof of an overcharge or a guarantee of recovery.
+- No automatic carrier dispute submission, billing/subscriptions, MFA, SSO, email verification or self-service password recovery.
+
+## Local development
+
+Requires Node.js 22.13 or newer. The repository stores the deployment source as gzip-packed files to keep the bootstrap release compact. Materialise the source before running locally:
 
 ```bash
+node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs'],['tests/platform.integration.test.mjs.gz','tests/platform.integration.test.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)))}"
+cp .env.example .env
+# Set DATA_ENCRYPTION_KEY to the output of: openssl rand -hex 32
+# Set a unique bootstrap password of at least 16 characters.
+npm install
 npm test
 npm run check
 npm start
 ```
 
-Open http://localhost:3000.
+Open `http://localhost:3000/` for the synthetic demo or `http://localhost:3000/portal` for the customer workspace.
 
-## Input CSV formats
+## Railway requirements
 
-**Carrier invoice** — required fields: `invoice_number`, `shipment_id`, `service`, `billed_weight_kg`, `base_charge_eur`, `fuel_surcharge_eur`, `remote_surcharge_eur`, `other_surcharge_eur`, `total_charge_eur`. Optional: `invoice_date`.
+- Dockerfile deployment, Node.js 22, port 3000.
+- A persistent volume mounted at `/data` and a single application replica while SQLite is in use.
+- `DATA_ENCRYPTION_KEY`: unique 32-byte key (64 hex characters), stored only in Railway Variables. Losing this key makes stored audit payloads unrecoverable.
+- `APP_URL`: exact HTTPS origin, without a trailing slash.
+- Bootstrap owner email/password/org variables for first boot. Remove the bootstrap password after the owner changes it.
+- A tested volume backup and restore procedure before customer data is accepted.
 
-**Shipment manifest** — required fields: `shipment_id`, `service`, `actual_weight_kg`; optional: `remote_area`, `cancelled`, `shipped_date`.
+## Security and legal boundaries
 
-**Contract tariff** — required fields: `service`, `included_weight_kg`, `base_rate_eur`, `extra_kg_rate_eur`, `fuel_pct`, `remote_fee_eur`, `tolerance_eur`.
-
-See the detailed import specification in [docs/IMPORT_SPECIFICATION.md](docs/IMPORT_SPECIFICATION.md).
-
-## Important limitations
-
-- CSV only; PDF, XLSX, EDI and carrier-native formats are not implemented in this prototype.
-- EUR-only calculation model; other currency codes are not yet implemented in the audit engine.
-- Simplified tariff formula only. No zone matrices, dimensional weight, minimum charges, contract amendments, fuel-index history, VAT rules, service-level credits or carrier-specific surcharge taxonomy.
-- No customer login, organisation tenancy, persistent database, durable file storage or production access-control layer.
-- The demo audit store is in-memory and resets on restart.
-- No live carrier API integration or automatic dispute submission.
-- A flagged result is a **potential discrepancy**, not proof of an overcharge or a guarantee of recovery.
-
-Do not upload confidential customer invoices or personal data. Production launch requires authentication, tenant isolation, storage controls, retention/deletion workflows, GDPR processor documentation, security testing and legal review.
-
-## Documentation
-
-- [Product requirements](docs/PRD.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Data dictionary](docs/DATA_DICTIONARY.md)
-- [Import specification](docs/IMPORT_SPECIFICATION.md)
-- [Reconciliation rules](docs/RECONCILIATION_RULES.md)
-- [Security and privacy](docs/SECURITY_PRIVACY.md)
-- [EU/UK legal readiness](docs/EU_UK_READINESS.md)
-- [QA and release plan](docs/QA_RELEASE.md)
-- [Deployment and rollback](docs/DEPLOYMENT.md)
-- [Market and sources](docs/SOURCES.md)
-
-## Working name
-
-CarrierAudit is a working product name. Trademark, company-name and domain clearance have not been completed.
+See [Security boundaries](docs/SECURITY_BOUNDARIES.md), [EU/UK readiness](docs/EU_UK_READINESS.md), [Deployment](docs/DEPLOYMENT.md), and [QA/release](docs/QA_RELEASE.md). Before processing live recipient personal data, complete legal review and the applicable processor terms, publish a privacy notice and retention policy, verify backups/restores, conduct an independent security review and add MFA/email verification/password recovery. Keep the service invite-only until those steps are complete.
