@@ -80,7 +80,7 @@ async function handler(req,res){
   auditStore.set('demo-audit',audit);return send(res,200,{id:'demo-audit',demo:true,currency:'EUR',summary:audit.summary,rows:audit.rows});
  }
  if(req.method==='POST'&&u.pathname==='/api/audits'){
-  if(!demoMode||(token&&req.headers.authorization!==`Bearer ${token}`))return send(res,401,{error:'Authentication required'});
+  if(!demoMode||!token||req.headers.authorization!==`Bearer ${token}`)return send(res,401,{error:'Server-side uploads are disabled until DEMO_ACCESS_TOKEN is configured'});
   const raw=await readBody(req);
   if(!String(req.headers['content-type']||'').includes('application/json'))return send(res,415,{error:'Submit JSON containing invoiceCsv, shipmentCsv and tariffCsv'});
   let data;try{data=JSON.parse(raw.toString('utf8'));}catch{return send(res,400,{error:'Invalid JSON'});}
