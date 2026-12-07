@@ -1,7 +1,8 @@
 FROM node:22-alpine
 ENV NODE_ENV=production \
     PORT=3000 \
-    DB_PATH=/data/carrieraudit.sqlite
+    DB_PATH=/data/carrieraudit.sqlite \
+    DATA_DIR=/data
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN mkdir -p /data /app/tests /app/scripts
