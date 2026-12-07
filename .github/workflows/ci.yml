@@ -14,9 +14,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Inspect packed server source (temporary)
+        run: |
+          node -e "const fs=require('node:fs');const z=require('node:zlib');fs.writeFileSync('/tmp/server.mjs',z.gunzipSync(fs.readFileSync('server.mjs.gz')))"
+          sed -n '1,220p' /tmp/server.mjs
       - name: Materialise packed application source
         run: |
-          node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs'],['tests/platform.integration.test.mjs.gz','tests/platform.integration.test.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)))}"
+          node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs'],['tests/platform.integration.test.mjs.gz','tests/platform.integration.test.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)))}"
       - name: Materialise and apply pilot bootstrap patch
         run: |
           node scripts/materialise-pilot-first-run.mjs
