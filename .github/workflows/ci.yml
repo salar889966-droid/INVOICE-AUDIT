@@ -23,3 +23,5 @@ jobs:
           node scripts/apply-pilot-bootstrap.mjs
           node scripts/apply-sales-page.mjs
       - run: npm test && npm run check
+      - name: Build production Docker image
+        run: docker build -t carrier-audit-ci .
