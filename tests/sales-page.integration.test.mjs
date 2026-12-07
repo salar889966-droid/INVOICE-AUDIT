@@ -33,7 +33,7 @@ test('sales page, SVG assets and enquiry API work on the full platform server', 
   });
   t.after(async () => {
     child.kill('SIGTERM');
-    await new Promise(resolve => child.once('exit', resolve).catch?.(resolve));
+    if (child.exitCode === null && child.signalCode === null) await new Promise(resolve => child.once('exit', resolve));
     await rm(dir, { recursive: true, force: true });
   });
 
