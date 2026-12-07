@@ -34,7 +34,7 @@ export async function storeEnquiry(input = {}, { dataDir } = {}) {
     const err = new Error('Enquiry validation failed');
     err.status = 400; err.errors = checked.errors; throw err;
   }
-  const dir = dataDir ?? join(dirname(fileURLToPath(import.meta.url)), 'data');
+  const dir = dataDir ?? process.env.DATA_DIR ?? join(dirname(fileURLToPath(import.meta.url)), 'data');
   await mkdir(dir, { recursive: true });
   const record = {
     id: randomUUID(),
