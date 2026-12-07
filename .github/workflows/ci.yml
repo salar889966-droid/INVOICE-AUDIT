@@ -26,4 +26,9 @@ jobs:
         run: |
           node scripts/materialise-pilot-first-run.mjs
           node scripts/apply-pilot-bootstrap.mjs
+      - name: Upload canonical server source for integration inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-server-source
+          path: server.mjs
       - run: npm test && npm run check
