@@ -3,6 +3,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {extname,join,normalize,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseCsv,runAudit,downloadCsv} from './mvp/audit-engine.mjs';
+import {storeEnquiry} from './enquiries.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const port=Number(process.env.PORT||3000);
@@ -91,6 +92,13 @@ async function handler(req,res){
    const audit=runAudit({invoices:mapRows(parseRows(data.invoiceCsv),'invoice',decimal,thousands),shipments:mapRows(parseRows(data.shipmentCsv),'shipment',decimal,thousands),tariffs:mapRows(parseRows(data.tariffCsv),'tariff',decimal,thousands)});
    const id=`audit-${Date.now()}`;auditStore.set(id,{...audit,currency});return send(res,201,{id,demo:true,currency,summary:audit.summary,rows:audit.rows,notice:'All exceptions are potential discrepancies and require merchant review.'});
   }catch(e){return send(res,422,{error:'Could not process audit',detail:e.message});}
+ }
+ if(req.method==='GET'&&u.pathname==='/sales'){
+  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});return res.end(await readFile(join(root,'mvp','sales.html'),'utf8'));
+ }
+ if(req.method==='POST'&&u.pathname==='/api/enquiries'){
+  let data;try{data=JSON.parse((await readBody(req)).toString('utf8'));}catch{return send(res,400,{error:'Invalid JSON'});}
+  try{const saved=await storeEnquiry(data);return send(res,201,{id:saved.id,createdAt:saved.createdAt,message:'Enquiry received. Follow-up from info@operantlabs.io.'});}catch(e){return send(res,e.status||500,{error:e.message||'Could not save enquiry.',errors:e.errors});}
  }
  const exportMatch=u.pathname.match(/^\/api\/audits\/([a-z0-9-]+)\/export\.csv$/);
  if(req.method==='GET'&&exportMatch){
