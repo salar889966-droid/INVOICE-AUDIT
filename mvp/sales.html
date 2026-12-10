@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs</title>
-<meta name="description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit.">
+<meta name="description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free sample on one of your invoices, then a fixed-fee full audit.">
 <meta name="robots" content="{{ROBOTS}}">
 <link rel="canonical" href="{{APP_URL}}/sales">
 <link rel="icon" href="/assets/logo.png" type="image/png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Operant Labs">
 <meta property="og:title" content="Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs">
-<meta property="og:description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit.">
+<meta property="og:description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free sample on one of your invoices, then a fixed-fee full audit.">
 <meta property="og:url" content="{{APP_URL}}/sales">
 <meta property="og:image" content="{{APP_URL}}/assets/logo.png">
 <meta name="twitter:card" content="summary">
@@ -19,7 +19,7 @@
 {"@context":"https://schema.org","@graph":[
 {"@type":"Organization","@id":"https://operantlabs.io/#org","name":"Operant Labs International Ltd","url":"https://operantlabs.io","logo":"{{APP_URL}}/assets/logo.png","email":"info@operantlabs.io","telephone":"+44 7723 346951","address":{"@type":"PostalAddress","streetAddress":"Office 1212, 182 to 184 High Street, North Area 1/1","addressLocality":"East Ham, London","addressCountry":"GB"}},
 {"@type":"WebPage","@id":"{{APP_URL}}/sales#page","url":"{{APP_URL}}/sales","name":"Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs","inLanguage":"en-GB","isPartOf":{"@id":"https://operantlabs.io/#org"}},
-{"@type":"Service","name":"Carrier invoice audit","serviceType":"Courier invoice audit for parcel shippers","provider":{"@id":"https://operantlabs.io/#org"},"areaServed":["GB","US","DE","FR","NL","IE","ES","IT"],"description":"Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit."}
+{"@type":"Service","name":"Carrier invoice audit","serviceType":"Courier invoice audit for parcel shippers","provider":{"@id":"https://operantlabs.io/#org"},"areaServed":["GB","US","DE","FR","NL","IE","ES","IT"],"description":"Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free sample on one of your invoices, then a fixed-fee full audit."}
 ]}
 </script>
 <style>
@@ -391,62 +391,80 @@ footer strong{color:#fff}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
+
+.hero-grid-bg{position:absolute;inset:0;z-index:0;background-image:linear-gradient(rgba(30,77,140,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(30,77,140,.07) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 75% 40%,#000 0%,transparent 70%);mask-image:radial-gradient(ellipse at 75% 40%,#000 0%,transparent 70%)}
+.ledger{background:#0b2442;border:1px solid #1e4d8c;border-radius:14px;box-shadow:0 24px 60px rgba(13,43,80,.35);width:100%;max-width:470px;margin-left:auto;font-variant-numeric:tabular-nums;overflow:hidden}
+.lg-head{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;background:#123b67;color:#fff;font-weight:700;font-size:13px;border-bottom:1px solid #1e4d8c}
+.lg-state{background:#27a9bd;color:#06223d;font-weight:800;padding:2px 10px;border-radius:20px;font-size:12px}
+.lg-rows{list-style:none;margin:0;padding:6px 0;position:relative}
+.lg-rows li{display:grid;grid-template-columns:1fr auto;column-gap:14px;padding:9px 16px 9px 19px;border-left:3px solid transparent;font-size:13.5px;color:#e8e8e8;transition:background .3s,border-color .3s,opacity .3s}
+.lg-rows .a{text-align:right;font-weight:700}
+.lg-rows .t{grid-column:1/3;font-size:12px;color:#8d8d8d;transition:color .3s;min-height:17px}
+.lg-rows li.pass{border-left-color:#2FA36B}.lg-rows li.pass .t{color:#58c48b}
+.lg-rows li.flag{border-left-color:#FF5A4F;background:rgba(255,90,79,.1)}.lg-rows li.flag .t{color:#ff8a82;font-weight:700}
+.lg-rows li.review{border-left-color:#F5B83D;background:rgba(245,184,61,.1)}.lg-rows li.review .t{color:#F5B83D;font-weight:700}
+.lg-rows li.pending{opacity:.45;border-left-color:transparent;background:none}.lg-rows li.pending .t{visibility:hidden}
+.lg-rows li.scan{opacity:1;background:rgba(255,255,255,.06)}.lg-rows li.scan .t{visibility:visible;color:#bbb}
+.lg-beam{position:absolute;left:0;right:0;top:6px;height:2px;background:#40b8d0;box-shadow:0 0 14px 3px rgba(64,184,208,.6);opacity:0;transition:top .45s cubic-bezier(.4,0,.2,1),opacity .3s;pointer-events:none}
+.lg-beam.on{opacity:1}
+.lg-foot{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 16px;border-top:1px solid #1e4d8c;font-size:12.5px;color:#a9bdd3}
+.lg-foot b{color:#fff;font-weight:800}
+.lg-foot span:last-child b{color:#6fd3e6}
+.lg-note{margin:0;padding:0 16px 14px;font-size:11.5px;color:#8d8d8d;line-height:1.45}
+@media (max-width:900px){.ledger{margin:8px 0 0;max-width:none}}
+@media (prefers-reduced-motion:reduce){.lg-beam{display:none}}
 </style>
 </head>
 <body>
-<div class="topbar">FREE 30 DAY HISTORICAL AUDIT <b>·</b> UK, US AND EUROPE <b>·</b> NO COMMITMENT</div>
+<div class="topbar">Free sample audit on one of your invoices. Fixed-fee full audit. UK, US and Europe.</div>
 <header>
   <a class="brand" href="https://operantlabs.io">
     <img src="/assets/logo.png" alt="Operant Labs logo" width="62" height="62">
     <span><b>OPERANT LABS</b><small>CARRIER INVOICE AUDIT</small></span>
   </a>
-  <nav><a href="#report">Audit report</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#how">Free audit</a><a href="#faq">FAQ</a></nav>
-  <a class="btn" href="#enquiry">Free 30 day audit</a>
+  <nav><a href="#report">Audit report</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+  <a class="btn" href="#enquiry">Get a free sample</a>
 </header>
 
 <main>
 <section class="hero">
-  <div class="hero-slides" aria-hidden="true">
-    <div class="hero-slide"><img src="assets/hero-courier.svg" alt="" fetchpriority="high"></div>
-    <div class="hero-slide audit"><img src="assets/hero-audit.svg" alt="" loading="lazy"></div>
-    <div class="hero-slide"><img src="assets/hero-client.svg" alt="" loading="lazy"></div>
-  </div>
-  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hero-grid-bg" aria-hidden="true"></div>
   <div class="wrap hero-grid">
     <div>
       <span class="eyebrow">PARCEL SHIPPERS · UK, US AND EUROPE</span>
       <h1>Only 43% of carrier invoice lines matched the <mark>agreed rate.</mark></h1>
       <p class="lede">That is from an audit of 444,965 invoice lines across 9 shippers. 11% were billed above the agreed rate. 15% had no agreed rate at all. We check every line, invoice, manifest and tariff, before you pay, not after.</p>
       <div class="hero-cta">
-        <a class="btn" href="#enquiry">Get your free 30 day audit</a>
+        <a class="btn" href="#enquiry">Get a free sample audit</a>
         <a class="btn dark" href="#report">See a sample audit report</a>
       </div>
-      <p class="hero-note">Free for 30 days of history. <b>No price quoted on this page.</b> Pricing is agreed after your free audit.</p>
-      <p class="hero-caption" aria-live="polite"><span class="dot on" data-dot="0"></span><span class="dot" data-dot="1"></span><span class="dot" data-dot="2"></span><span id="heroCaptionText">Courier arrives</span></p>
+      <p class="hero-note">We audit one of your invoices for free. <b>The full audit is a fixed fee,</b> quoted after you have seen the sample. No price is shown on this page.</p>
       <div class="proof">
         <div><b>43%</b><span>of 444,965 lines matched the agreed rate</span></div>
         <div><b>11%</b><span>billed above the agreed rate</span></div>
         <div><b>15%</b><span>had no agreed rate at all</span></div>
-        <div><b>30 days</b><span>free historical audit, no commitment</span></div>
+        <div><b>1 invoice</b><span>audited free, before you decide</span></div>
       </div>
     </div>
-    <div class="dash" aria-label="Sample audit report preview">
-      <div class="dash-head"><span>AUDIT REPORT · SAMPLE</span><span>9 SHIPPERS</span></div>
-      <div class="dash-body">
-        <div class="dash-row"><span><b>Lines checked</b><br><small>444,965 invoice lines</small></span><span class="chip ok">COMPLETE</span></div>
-        <div class="dash-row"><span><b>Matched agreed rate</b></span><b>43%</b></div>
-        <div class="bar"><i style="width:43%"></i></div>
-        <div class="dash-row"><span><b>Billed above agreed rate</b></span><span class="chip bad">FLAG 11%</span></div>
-        <div class="bar"><i class="black" style="width:11%"></i></div>
-        <div class="dash-row"><span><b>No agreed rate found</b></span><span class="chip warn">REVIEW 15%</span></div>
-        <div class="bar"><i style="width:15%"></i></div>
-      </div>
-      <div class="dash-foot">Every flag comes with the source rows and the rule that raised it.</div>
+    <div class="ledger" role="img" aria-label="Animated example. An audit scans seven synthetic invoice lines. Three are flagged with evidence, one needs review and three pass.">
+      <div class="lg-head"><span>Invoice INV-20418</span><span class="lg-state" id="lgState">Synthetic example</span></div>
+      <ol class="lg-rows" id="lgRows" aria-hidden="true">
+        <li class="pass" data-ev=""><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
+        <li class="flag" data-ev="Tariff £9.40, billed £11.90"><span class="d">Parcel 24h, 3.4 kg</span><span class="a">£11.90</span><span class="t">Over tariff by £2.50</span></li>
+        <li class="pass" data-ev=""><span class="d">Fuel surcharge 20%</span><span class="a">£1.40</span><span class="t">Matches tariff</span></li>
+        <li class="flag" data-ev="Manifest: not a remote area"><span class="d">Remote area fee</span><span class="a">£3.00</span><span class="t">Not remote on manifest</span></li>
+        <li class="flag" data-ev="Same shipment ref as line 1"><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Duplicate of line 1</span></li>
+        <li class="review" data-ev=""><span class="d">Surcharge code XQ7</span><span class="a">£2.10</span><span class="t">No tariff mapping</span></li>
+        <li class="pass" data-ev=""><span class="d">Parcel 48h, 1.1 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
+        <div class="lg-beam" id="lgBeam"></div>
+      </ol>
+      <div class="lg-foot"><span>Checked <b id="lgChecked">7</b> of 7</span><span>Flagged <b id="lgFlag">3</b></span><span>Review <b id="lgRev">1</b></span><span>Candidate variance <b id="lgAmt">£11.70</b></span></div>
+      <p class="lg-note">Synthetic example. A flag is a lead for your team to check against the signed tariff, not proof of an overcharge.</p>
     </div>
   </div>
 </section>
 
-<div class="trustbar"><div class="wrap"><span>GBP, USD, EUR and more</span><span>Line by line evidence</span><span>Free 30 day audit</span><span>You decide before any carrier contact</span></div></div>
+<div class="trustbar"><div class="wrap"><span>GBP, USD, EUR and more</span><span>Line by line evidence</span><span>Free sample on one invoice</span><span>You decide before any carrier contact</span></div></div>
 
 <section>
   <div class="wrap">
@@ -456,7 +474,7 @@ footer strong{color:#fff}
     <div class="pillars">
       <article class="pillar"><span>PILLAR 1</span><h3>Check every line</h3><p>Invoice, manifest and tariff, matched line by line. Not a sample. Not the total only.</p><ul><li>444,965 lines in the research sample</li><li>8 billing checks on every line</li><li>Duplicates, weight, tariff and surcharges</li></ul></article>
       <article class="pillar"><span>PILLAR 2</span><h3>Show the evidence</h3><p>Each flag lists the source rows and the rule that raised it. Nothing is hidden in a total.</p><ul><li>Source invoice and manifest rows</li><li>The exact rule and the agreed rate</li><li>Clear flag or review status</li></ul></article>
-      <article class="pillar"><span>PILLAR 3</span><h3>You decide</h3><p>You review the exceptions first. You decide what to raise with your carrier. We do not submit disputes for you in the current pilot.</p><ul><li>Human review before any carrier contact</li><li>CSV export of the full audit</li><li>Pricing agreed after the free audit</li></ul></article>
+      <article class="pillar"><span>PILLAR 3</span><h3>You decide</h3><p>You review the exceptions first. You decide what to raise with your carrier. We do not submit disputes for you in the current pilot.</p><ul><li>Human review before any carrier contact</li><li>CSV export of the full audit</li><li>Fixed fee, quoted after the free sample</li></ul></article>
     </div>
   </div>
 </section>
@@ -480,7 +498,7 @@ footer strong{color:#fff}
     </table>
     </div>
     <p class="sub" style="margin-top:16px">A flagged line is a potential discrepancy, not proof of an overcharge. Your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p>
-    <div class="hero-cta"><a class="btn" href="#enquiry">Get this report for your last 30 days</a></div>
+    <div class="hero-cta"><a class="btn" href="#enquiry">Get this report on one of your invoices</a></div>
   </div>
 </section>
 
@@ -543,7 +561,7 @@ footer strong{color:#fff}
   <div class="wrap">
     <p class="kicker">How to judge any audit tool</p>
     <h2>What to ask any audit tool</h2>
-    <p class="sub">Audit vendors differ in what they check, how they charge and how much evidence they show. We do not publish other vendors' prices or features here, because those change. Below is what we offer, and what you can test in the free audit.</p>
+    <p class="sub">Audit vendors differ in what they check, how they charge and how much evidence they show. We do not publish other vendors' prices or features here, because those change. Below is what we offer, and what you can test in the free sample.</p>
     <div style="margin-top:28px;overflow-x:auto">
     <table>
       <thead><tr><th>What you get</th><th>CarrierAudit by Operant Labs</th></tr></thead>
@@ -551,25 +569,25 @@ footer strong{color:#fff}
         <tr><td>Line by line check, not just invoice totals</td><td>Yes, every invoice line</td></tr>
         <tr><td>Evidence with every exception</td><td>Yes, source rows and the rule that raised it</td></tr>
         <tr><td>Deterministic, explainable rules</td><td>Yes, no black box calculation</td></tr>
-        <tr><td>Free 30 day historical audit to start</td><td>Yes</td></tr>
+        <tr><td>Free sample audit on one invoice</td><td>Yes</td></tr>
         <tr><td>CSV export of the audit</td><td>Yes</td></tr>
         <tr><td>Automatic carrier dispute submission</td><td>No, you review first, then you decide</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="sub" style="margin-top:16px">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is parcel shippers in the UK, US and Europe, line level evidence you can check, and a free 30 day audit on your own files before you pay anything.</p>
+    <p class="sub" style="margin-top:16px">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is parcel shippers in the UK, US and Europe, line level evidence you can check, and a free sample on your own invoice before you pay anything.</p>
   </div>
 </section>
 
 <section id="how">
   <div class="wrap">
     <p class="kicker">Start here</p>
-    <h2>How the free 30 day audit works</h2>
+    <h2>How it works</h2>
     <div class="steps">
-      <article class="step"><span>STEP 1</span><h3>Send 30 days of files</h3><p>Carrier invoices, shipment manifest and your contract tariff. CSV in the current pilot.</p></article>
+      <article class="step"><span>STEP 1</span><h3>Send one invoice</h3><p>One carrier invoice with its shipment manifest and your contract tariff, as CSV files in the current pilot.</p></article>
       <article class="step"><span>STEP 2</span><h3>We reconcile</h3><p>Every line is checked against the manifest and tariff, using the 8 checks above.</p></article>
-      <article class="step"><span>STEP 3</span><h3>You get the exceptions</h3><p>A report with each flagged line, its evidence and its rule. Nothing hidden in a total.</p></article>
-      <article class="step"><span>STEP 4</span><h3>You decide</h3><p>Review, raise what you agree with your carrier, and decide on a pilot. No obligation.</p></article>
+      <article class="step"><span>STEP 3</span><h3>You get the sample report</h3><p>A report with each flagged line, its evidence and its rule. Nothing hidden in a total.</p></article>
+      <article class="step"><span>STEP 4</span><h3>You decide</h3><p>Review the sample. If it is useful, we quote a fixed fee for the full audit on 90 days or more of invoices. No obligation.</p></article>
     </div>
     <p class="sub" style="margin-top:20px">Current pilot scope: CSV files only, no native carrier API connections yet, and no automatic dispute submission. Currency is confirmed with you at the start of the audit. Charges are never silently converted.</p>
   </div>
@@ -578,9 +596,9 @@ footer strong{color:#fff}
 <section id="enquiry" style="background:#0A0A0A;color:#fff">
   <div class="wrap split">
     <div>
-      <p class="kicker" style="color:#FFC800">Start your free audit</p>
-      <h2 style="color:#fff">Start your free 30 day audit</h2>
-      <p style="color:#cfcfcf;max-width:480px">Tell us about your parcel spend and your carriers. We will confirm coverage and currency scope before the audit starts. Pricing is agreed after your free audit. No price is quoted on this page.</p>
+      <p class="kicker" style="color:#FFC800">Start with a free sample</p>
+      <h2 style="color:#fff">Get your free sample audit</h2>
+      <p style="color:#cfcfcf;max-width:480px">Tell us about your parcel spend and your carriers. We will confirm coverage and currency scope, then audit one of your invoices for free. The full audit is a fixed fee, quoted after you have seen the sample.</p>
       <p style="color:#cfcfcf">Or email us directly: <a href="mailto:info@operantlabs.io" style="color:#FFC800">info@operantlabs.io</a><br>Phone: +44 7723 346951</p>
       <p style="color:#cfcfcf;font-size:14px">No card details. No obligation. We reply from info@operantlabs.io. See our <a href="/privacy" style="color:#FFC800">privacy notice</a> for how we use what you send.</p>
       <p style="color:#cfcfcf;font-size:14px">Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p>
@@ -606,7 +624,7 @@ footer strong{color:#fff}
       <label for="message">Which carriers do you ship with, and what should we look at first? Optional</label>
       <textarea id="message" name="message" rows="4" maxlength="2000"></textarea>
       <p class="err" id="err-message"></p>
-      <button class="btn" type="submit" id="submitBtn">Request my free audit</button>
+      <button class="btn" type="submit" id="submitBtn">Request my free sample</button>
       <p id="formStatus" aria-live="polite"></p>
       <p class="sub">Or email us directly: <a href="mailto:info@operantlabs.io">info@operantlabs.io</a></p>
     </form>
@@ -619,8 +637,8 @@ footer strong{color:#fff}
     <h2>Questions, answered plainly</h2>
     <details><summary>Is a flagged line proof I was overcharged?</summary><p>No. A flag is a potential discrepancy. It shows the evidence and the rule, and your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p></details>
     <details><summary>Which carriers do you cover?</summary><p>The audit runs on your own carrier invoice, shipment and contract tariff CSV files in GBP, USD, EUR and other listed currencies, so it is not tied to one carrier. Confirm your carriers in the enquiry and we will confirm coverage before the audit starts. We do not list carrier names here as confirmed coverage until that is verified.</p></details>
-    <details><summary>What files do you need?</summary><p>For the free audit: 30 days of carrier invoices, a shipment manifest and your contract tariff, as CSV files in the current pilot.</p></details>
-    <details><summary>How much does it cost?</summary><p>Pricing is agreed after your free audit, based on what the audit finds and the volume involved. No price is quoted on this page, and the free audit carries no obligation.</p></details>
+    <details><summary>What files do you need?</summary><p>For the free sample: one carrier invoice, its shipment manifest and your contract tariff, as CSV files in the current pilot. For the full audit we usually ask for 90 days or more.</p></details>
+    <details><summary>How much does it cost?</summary><p>The sample on one invoice is free. The full audit is a fixed fee, quoted after the sample and based on your invoice volume and carriers. No price is shown on this page, and the sample carries no obligation.</p></details>
     <details><summary>What happens to my invoice data?</summary><p>Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p></details>
     <details><summary>Do you submit disputes to carriers for me?</summary><p>No, not in the current pilot. You review the exceptions first, then you decide what to raise with your carrier.</p></details>
   </div>
@@ -628,9 +646,9 @@ footer strong{color:#fff}
 
 <section class="cta-band">
   <div class="wrap">
-    <h2>Check your last 30 days before you pay another invoice in full.</h2>
-    <p>Send 30 days of files. Get the exceptions with evidence. Decide from there.</p>
-    <a class="btn" href="#enquiry">Get your free 30 day audit</a>
+    <h2>See what is hiding in one of your invoices before you pay the next one in full.</h2>
+    <p>Send one invoice. Get the exceptions with evidence. Decide from there.</p>
+    <a class="btn" href="#enquiry">Get a free sample audit</a>
   </div>
 </section>
 </main>
@@ -644,17 +662,40 @@ footer strong{color:#fff}
 </footer>
 
 <script type="module">
-const captions = ['Courier arrives', 'We check every line', 'Client is happy with the result'];
-const captionEl = document.getElementById('heroCaptionText');
-const dots = document.querySelectorAll('[data-dot]');
-let slideIndex = 0;
-function showCaption(i){
-  slideIndex = i;
-  if (captionEl) captionEl.textContent = captions[i];
-  dots.forEach((d, j) => d.classList.toggle('on', j === i));
-}
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  setInterval(() => showCaption((slideIndex + 1) % captions.length), 6000);
+const rowsEl = document.getElementById('lgRows');
+if (rowsEl && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const rows = [...rowsEl.querySelectorAll('li')];
+  const beam = document.getElementById('lgBeam');
+  const $ = id => document.getElementById(id);
+  const gbp = n => '£' + n.toFixed(2);
+  const flagAmt = [0, 2.5, 0, 3.0, 6.2, 0, 0];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let running = true;
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; });
+  async function cycle() {
+    let checked = 0, flags = 0, rev = 0, amt = 0;
+    const kinds = rows.map(r => r.className);
+    rows.forEach(r => { r.className = 'pending'; });
+    $('lgChecked').textContent = '0'; $('lgFlag').textContent = '0'; $('lgRev').textContent = '0'; $('lgAmt').textContent = gbp(0);
+    $('lgState').textContent = 'Scanning';
+    beam.classList.add('on');
+    for (let i = 0; i < rows.length; i++) {
+      while (!running) await sleep(500);
+      beam.style.top = rows[i].offsetTop + 'px';
+      rows[i].className = 'scan';
+      await sleep(520);
+      const kind = kinds[i];
+      rows[i].className = kind;
+      checked++; if (kind === 'flag') { flags++; amt += flagAmt[i]; } if (kind === 'review') rev++;
+      $('lgChecked').textContent = checked; $('lgFlag').textContent = flags; $('lgRev').textContent = rev; $('lgAmt').textContent = gbp(amt);
+      await sleep(kind === 'pass' ? 120 : 480);
+    }
+    beam.classList.remove('on');
+    $('lgState').textContent = 'Audit complete';
+    await sleep(5200);
+    $('lgState').textContent = 'Synthetic example';
+  }
+  (async () => { await sleep(900); for (;;) await cycle(); })();
 }
 const money = n => new Intl.NumberFormat('en-GB',{style:'currency',currency:document.getElementById('estCur').value,maximumFractionDigits:0}).format(n);
 function calc(){
