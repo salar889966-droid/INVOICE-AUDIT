@@ -164,3 +164,70 @@ test('logout revokes the server-side session', async () => {
   const r=await request('/api/auth/logout',{method:'POST',body:'{}'},pilot); assert.equal(r.response.status,200);
   const afterLogout=await request('/api/audits',{},pilot); assert.equal(afterLogout.response.status,401);
 });
+
+// ---- Multi-currency API behaviour ----
+test('GBP and USD/lb audits run through the API, are stored with their currency and export matching headers', async () => {
+  const gbpInv = 'invoice_number,shipment_id,service,billed_weight_kg,base_charge_gbp,total_charge_gbp\nG-1,G1,STANDARD,1.00,9.00,9.00';
+  const gbpShp = 'shipment_id,service,actual_weight_kg\nG1,STANDARD,1.00';
+  const gbpTrf = 'service,included_weight_kg,base_rate_gbp,extra_kg_rate_gbp,fuel_pct\nSTANDARD,2,6,1,0';
+  const g = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'GBP', invoiceCsv: gbpInv, shipmentCsv: gbpShp, tariffCsv: gbpTrf, invoiceReference: 'GBP-1' }) }, owner);
+  assert.equal(g.response.status, 201, JSON.stringify(g.body));
+  assert.equal(g.body.currency, 'GBP'); assert.equal(g.body.summary.potentialVariance, 3);
+  const detail = await request('/api/audits/' + g.body.id, {}, owner);
+  assert.equal(detail.body.currency, 'GBP'); assert.equal(detail.body.weightUnit, 'kg');
+  const csv = await request('/api/audits/' + g.body.id + '/export.csv', {}, owner);
+  assert.match(csv.body, /billed_total_gbp/);
+  const list = await request('/api/audits', {}, owner);
+  const row = list.body.audits.find(a => a.id === g.body.id);
+  assert.equal(row.currency, 'GBP'); assert.equal(row.billed_total, 9);
+
+  const usdInv = 'invoice_number,shipment_id,service,billed_weight_lb,base_charge_usd,total_charge_usd\nU-1,U1,GROUND,10,12,$12.00';
+  const usdShp = 'shipment_id,service,actual_weight_lb\nU1,GROUND,8';
+  const usdTrf = 'service,included_weight_lb,base_rate_usd,extra_lb_rate_usd,fuel_pct\nGROUND,5,8,0.5,0';
+  const u = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'usd', weightUnit: 'lb', invoiceCsv: usdInv, shipmentCsv: usdShp, tariffCsv: usdTrf }) }, owner);
+  assert.equal(u.response.status, 201, JSON.stringify(u.body));
+  assert.equal(u.body.currency, 'USD'); assert.equal(u.body.weightUnit, 'lb'); assert.equal(u.body.summary.potentialVariance, 2.5);
+  const ucsv = await request('/api/audits/' + u.body.id + '/export.csv', {}, owner);
+  assert.match(ucsv.body, /billed_weight_lb/);
+});
+
+test('API rejects unsupported currency, wrong-currency headers and unreadable numbers with clear 422 errors', async () => {
+  const gbpInv = 'invoice_number,shipment_id,service,total_charge_gbp\nG-1,G1,STANDARD,9.00';
+  const trf = 'service,base_rate_gbp\nSTANDARD,6';
+  const shp = 'shipment_id,service\nG1,STANDARD';
+  const bad = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'JPY', invoiceCsv: gbpInv, shipmentCsv: shp, tariffCsv: trf }) }, owner);
+  assert.equal(bad.response.status, 422); assert.match(bad.body.error, /Unsupported currency/);
+  const unit = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'GBP', weightUnit: 'stone', invoiceCsv: gbpInv, shipmentCsv: shp, tariffCsv: trf }) }, owner);
+  assert.equal(unit.response.status, 422);
+  const wrong = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'USD', invoiceCsv: gbpInv, shipmentCsv: shp, tariffCsv: trf }) }, owner);
+  assert.equal(wrong.response.status, 422); assert.match(wrong.body.error, /Invoice total column not found/);
+  const nan = await request('/api/audits', { method: 'POST', body: JSON.stringify({ currency: 'GBP', invoiceCsv: 'invoice_number,shipment_id,service,total_charge_gbp\nG-1,G1,STANDARD,abc', shipmentCsv: shp, tariffCsv: trf }) }, owner);
+  assert.equal(nan.response.status, 422); assert.match(nan.body.error, /invalid number/);
+  const cfg = await request('/api/config'); assert.ok(cfg.body.supportedCurrencies.includes('GBP'));
+});
+
+test('platform owner can create, share, pay and void invoices; others cannot', async () => {
+  const payload = { customerName: 'Acme Logistics Ltd', customerEmail: 'ap@acme.example', currency: 'GBP', taxLabel: 'VAT', taxRatePercent: 20, dueInDays: 14, lines: [{ description: 'Carrier invoice audit', quantity: 1, unitPrice: 500 }] };
+  assert.equal((await request('/api/invoices')).response.status, 401);
+  assert.equal((await request('/api/invoices', {}, other)).response.status, 403);
+  assert.equal((await request('/api/invoices', { method: 'POST', body: JSON.stringify(payload) }, other)).response.status, 403);
+  const bad = await request('/api/invoices', { method: 'POST', body: JSON.stringify({ ...payload, lines: [] }) }, owner);
+  assert.equal(bad.response.status, 422);
+  const made = await request('/api/invoices', { method: 'POST', body: JSON.stringify(payload) }, owner);
+  assert.equal(made.response.status, 201, JSON.stringify(made.body));
+  const inv = made.body.invoice;
+  assert.match(inv.number, /^OL-\d{4}-0001$/); assert.equal(inv.totalMinor, 60000); assert.equal(inv.status, 'issued');
+  const second = await request('/api/invoices', { method: 'POST', body: JSON.stringify(payload) }, owner);
+  assert.match(second.body.invoice.number, /-0002$/);
+  const path = new URL(inv.viewUrl).pathname + new URL(inv.viewUrl).search;
+  const page = await request(path); assert.equal(page.response.status, 200); assert.match(page.body, /Acme Logistics Ltd/); assert.match(page.response.headers.get('x-robots-tag') || '', /noindex/);
+  assert.equal((await request(new URL(inv.viewUrl).pathname)).response.status, 404);
+  assert.equal((await request(new URL(inv.viewUrl).pathname + '?t=' + 'f'.repeat(32))).response.status, 404);
+  const paid = await request(`/api/invoices/${inv.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'paid', paymentReference: 'FPS 123' }) }, owner);
+  assert.equal(paid.body.invoice.status, 'paid'); assert.equal(paid.body.invoice.paymentReference, 'FPS 123');
+  assert.equal((await request(`/api/invoices/${inv.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'void' }) }, owner)).response.status, 409);
+  const v = await request(`/api/invoices/${second.body.invoice.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'void' }) }, owner);
+  assert.equal(v.body.invoice.status, 'void');
+  assert.equal((await request(`/api/invoices/${second.body.invoice.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'issued' }) }, owner)).response.status, 409);
+  const list = await request('/api/invoices', {}, owner); assert.equal(list.body.invoices.length, 2);
+});

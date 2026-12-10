@@ -52,3 +52,12 @@ _test('listEnquiries returns newest first and skips corrupt lines', async () => 
     _assert.equal(rows[0].annualSpend, 300000);
   } finally { await _rm(dir, { recursive: true, force: true }); }
 });
+
+test('enquiry accepts optional country and currency and rejects unknown currencies', () => {
+  const ok = validateEnquiry({ name: 'Test Shipper', workEmail: 'ops@example.com', company: 'Example Inc', country: 'United States', currency: 'usd' });
+  assert.equal(ok.ok, true); assert.equal(ok.value.currency, 'USD'); assert.equal(ok.value.country, 'United States');
+  const none = validateEnquiry({ name: 'Test Shipper', workEmail: 'ops@example.com', company: 'Example Inc' });
+  assert.equal(none.ok, true); assert.equal(none.value.currency, null);
+  const bad = validateEnquiry({ name: 'Test Shipper', workEmail: 'ops@example.com', company: 'Example Inc', currency: 'XYZ' });
+  assert.equal(bad.ok, false); assert.ok(bad.errors.currency);
+});
