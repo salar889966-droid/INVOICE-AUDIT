@@ -367,7 +367,8 @@ const ASSET_TYPES = { 'hero-courier.svg': 'image/svg+xml; charset=utf-8', 'hero-
 
 async function handle(req, res) {
   const url = new URL(req.url, APP_URL);
-  const method = req.method || 'GET';
+  const headable = new Set([...Object.keys(PUBLIC_PAGES), '/robots.txt', '/sitemap.xml', '/healthz', '/readyz']);
+  const method = (req.method === 'HEAD' && headable.has(url.pathname)) ? 'GET' : (req.method || 'GET');
   if (method === 'OPTIONS') return json(res,204,{}, {'access-control-allow-methods':'GET,POST,DELETE,OPTIONS','access-control-allow-headers':'content-type,x-csrf-token'});
   if (method === 'GET' && url.pathname === '/healthz') return json(res,200,{ok:true,service:'carrier-audit',status:'live',database:'connected',timestamp:nowIso()});
   if (method === 'GET' && url.pathname === '/readyz') {

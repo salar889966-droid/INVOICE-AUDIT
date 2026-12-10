@@ -116,5 +116,6 @@ test('legal pages, robots, sitemap, logo and SEO tags are served', async t => {
   const robots = await (await fetch(`${base}/robots.txt`)).text();
   assert.match(robots, /Disallow: \//);
   assert.equal((await fetch(`${base}/sitemap.xml`)).status, 404);
+  assert.equal((await fetch(`${base}/privacy`, { method: 'HEAD' })).status, 200, 'HEAD on public pages');
   assert.equal((await fetch(`${base}/assets/nope.png`)).status, 404);
 });
