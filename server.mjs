@@ -9,6 +9,7 @@ import {
 } from 'node:crypto';
 import { parseCsv, runAudit, downloadCsv, checkColumns, CURRENCIES, WEIGHT_UNITS } from './mvp/audit-engine.mjs';
 import { storeEnquiry, listEnquiries } from './enquiries.mjs';
+import { buildInvoice, invoiceNumber, invoiceToken, tokenMatches, renderInvoiceHtml, isoDate } from './invoices.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -175,6 +176,44 @@ if (/currency\s*=\s*'EUR'/.test(auditsDefinition)) {
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   finally { db.exec('PRAGMA foreign_keys = ON'); }
 }
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS invoices (
+    id TEXT PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    customer_name TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    customer_address TEXT NOT NULL DEFAULT '',
+    customer_tax_id TEXT NOT NULL DEFAULT '',
+    currency TEXT NOT NULL CHECK(length(currency) = 3),
+    issue_date TEXT NOT NULL,
+    due_date TEXT NOT NULL,
+    tax_label TEXT NOT NULL DEFAULT '',
+    tax_rate_bp INTEGER NOT NULL DEFAULT 0,
+    lines_json TEXT NOT NULL,
+    subtotal_minor INTEGER NOT NULL,
+    tax_minor INTEGER NOT NULL,
+    total_minor INTEGER NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'issued' CHECK(status IN ('issued','paid','void')),
+    paid_at TEXT,
+    payment_reference TEXT,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoices_created ON invoices(created_at DESC);
+  CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, last_number INTEGER NOT NULL);
+`);
+// Seller details shown on invoices. Bank details are supplied per currency through Railway variables, never stored in code.
+const envText = value => String(value || '').replace(/\\n/g, '\n').trim();
+const COMPANY = {
+  name: process.env.COMPANY_NAME || 'Operant Labs International Ltd',
+  address: envText(process.env.COMPANY_ADDRESS) || 'Office 1212, 182 to 184 High Street, North Area 1/1\nEast Ham, London\nUnited Kingdom',
+  email: process.env.INVOICE_EMAIL || 'billing@operantlabs.io',
+  number: process.env.COMPANY_NUMBER || '',
+  vatNumber: process.env.COMPANY_VAT_NUMBER || ''
+};
+const bankDetailsFor = currency => envText(process.env[`BANK_DETAILS_${currency}`]);
 
 const nowIso = () => new Date().toISOString();
 const uuid = () => randomBytes(16).toString('hex');
@@ -390,6 +429,12 @@ function requireSession(req) {
   return session;
 }
 
+function invoiceFromRow(r) {
+  return { id: r.id, number: r.number, customerName: r.customer_name, customerEmail: r.customer_email, customerAddress: r.customer_address, customerTaxId: r.customer_tax_id,
+    currency: r.currency, issueDate: r.issue_date, dueDate: r.due_date, taxLabel: r.tax_label, taxRateBp: r.tax_rate_bp, lines: JSON.parse(r.lines_json),
+    subtotalMinor: r.subtotal_minor, taxMinor: r.tax_minor, totalMinor: r.total_minor, notes: r.notes, status: r.status, paidAt: r.paid_at, paymentReference: r.payment_reference, createdAt: r.created_at };
+}
+const invoiceSummary = inv => ({ id: inv.id, number: inv.number, customerName: inv.customerName, customerEmail: inv.customerEmail, currency: inv.currency, totalMinor: inv.totalMinor, issueDate: inv.issueDate, dueDate: inv.dueDate, status: inv.status, paidAt: inv.paidAt, paymentReference: inv.paymentReference, hasBankDetails: Boolean(bankDetailsFor(inv.currency)), viewUrl: `${APP_URL}/invoice/${inv.id}?t=${invoiceToken(inv.id, ENCRYPTION_KEY)}` });
 const STAGING_HOST = (() => { try { const h = new URL(APP_URL).hostname; return h.endsWith('.railway.app') || h === 'localhost' || h.startsWith('127.'); } catch { return true; } })();
 const PUBLIC_PAGES = { '/sales': 'sales.html', '/privacy': 'privacy.html', '/terms': 'terms.html' };
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
@@ -419,10 +464,19 @@ async function handle(req, res) {
     });
     return res.end(body);
   }
+  const invoicePage = method === 'GET' && url.pathname.match(/^\/invoice\/([a-f0-9]{32})$/);
+  if (invoicePage) {
+    const row = db.prepare('SELECT * FROM invoices WHERE id=?').get(invoicePage[1]);
+    if (!row || !tokenMatches(row.id, url.searchParams.get('t'), ENCRYPTION_KEY)) return json(res,404,{error:'Invoice not found'});
+    const inv = invoiceFromRow(row);
+    const html = renderInvoiceHtml(inv, { ...COMPANY, bankDetails: bankDetailsFor(inv.currency) });
+    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':PAGE_CSP});
+    return res.end(html);
+  }
   if (method === 'GET' && url.pathname === '/robots.txt') {
     const body = STAGING_HOST
       ? 'User-agent: *\nDisallow: /\n'
-      : `User-agent: *\nAllow: /\nDisallow: /portal\nDisallow: /api/\n\nSitemap: ${APP_URL}/sitemap.xml\n`;
+      : `User-agent: *\nAllow: /\nDisallow: /portal\nDisallow: /api/\nDisallow: /invoice/\n\nSitemap: ${APP_URL}/sitemap.xml\n`;
     res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=3600','x-content-type-options':'nosniff'});
     return res.end(body);
   }
@@ -672,6 +726,45 @@ async function handle(req, res) {
       db.prepare('UPDATE invitations SET revoked_at=? WHERE id=?').run(nowIso(),invite.id);
       logEvent(session.orgId,session.userId,'invitation_revoked','invitation',invite.id);
       return json(res,200,{ok:true});
+    }
+    if (url.pathname === '/api/invoices' || url.pathname.startsWith('/api/invoices/')) {
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can manage invoices'});
+      if (method==='GET' && url.pathname==='/api/invoices') {
+        const rows=db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 200').all();
+        return json(res,200,{invoices:rows.map(r=>invoiceSummary(invoiceFromRow(r))),company:{name:COMPANY.name,email:COMPANY.email},bankDetailsConfigured:Object.fromEntries(['GBP','USD','EUR'].map(c=>[c,Boolean(bankDetailsFor(c))]))});
+      }
+      if (method==='POST' && url.pathname==='/api/invoices') {
+        rateLimit(req,'invoice-create',60,60*60_000);
+        let built;
+        try { built=buildInvoice(await readJson(req)); }
+        catch (error) { return json(res,error.status||400,{error:error.message,field:error.field||null}); }
+        const id=uuid(), createdAt=nowIso(), year=Number(built.issueDate.slice(0,4));
+        let number;
+        db.exec('BEGIN');
+        try {
+          db.prepare('INSERT INTO invoice_counters(year,last_number) VALUES(?,0) ON CONFLICT(year) DO NOTHING').run(year);
+          db.prepare('UPDATE invoice_counters SET last_number=last_number+1 WHERE year=?').run(year);
+          number=invoiceNumber(year,db.prepare('SELECT last_number FROM invoice_counters WHERE year=?').get(year).last_number);
+          db.prepare(`INSERT INTO invoices(id,number,customer_name,customer_email,customer_address,customer_tax_id,currency,issue_date,due_date,tax_label,tax_rate_bp,lines_json,subtotal_minor,tax_minor,total_minor,notes,status,created_by,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'issued', ?,?)`).run(id,number,built.customerName,built.customerEmail,built.customerAddress,built.customerTaxId,built.currency,built.issueDate,built.dueDate,built.taxLabel,built.taxRateBp,JSON.stringify(built.lines),built.subtotalMinor,built.taxMinor,built.totalMinor,built.notes,session.userId,createdAt);
+          db.exec('COMMIT');
+        } catch (error) { db.exec('ROLLBACK'); throw error; }
+        logEvent(session.orgId,session.userId,'invoice_created','invoice',id,{number,currency:built.currency,totalMinor:built.totalMinor});
+        return json(res,201,{invoice:invoiceSummary(invoiceFromRow(db.prepare('SELECT * FROM invoices WHERE id=?').get(id)))});
+      }
+      const invoiceStatus=url.pathname.match(/^\/api\/invoices\/([a-f0-9]{32})\/status$/);
+      if (method==='POST' && invoiceStatus) {
+        const row=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceStatus[1]);
+        if (!row) return json(res,404,{error:'Invoice not found'});
+        const body=await readJson(req); const next=String(body.status||'');
+        const allowed={issued:['paid','void'],paid:['issued'],void:[]};
+        if (!allowed[row.status]?.includes(next)) return json(res,409,{error:`An invoice that is ${row.status} cannot be changed to ${next}.`});
+        const reference=next==='paid'?String(body.paymentReference||'').trim().slice(0,120):null;
+        db.prepare('UPDATE invoices SET status=?,paid_at=?,payment_reference=? WHERE id=?').run(next,next==='paid'?nowIso():null,reference,row.id);
+        logEvent(session.orgId,session.userId,'invoice_status_changed','invoice',row.id,{number:row.number,from:row.status,to:next});
+        return json(res,200,{invoice:invoiceSummary(invoiceFromRow(db.prepare('SELECT * FROM invoices WHERE id=?').get(row.id)))});
+      }
+      return json(res,404,{error:'Not found'});
     }
     if (method==='GET' && url.pathname==='/api/enquiries') {
       if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can view sales enquiries'});
