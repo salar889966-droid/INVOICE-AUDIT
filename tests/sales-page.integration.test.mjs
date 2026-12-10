@@ -70,3 +70,51 @@ test('sales page, SVG assets and enquiry API work on the full platform server', 
   const saved = await readFile(join(dir, 'enquiries.jsonl'), 'utf8');
   assert.match(saved, /test@example\.com/);
 });
+
+test('legal pages, robots, sitemap, logo and SEO tags are served', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'carrier-audit-seo-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: process.cwd(),
+    env: { ...process.env, NODE_ENV: 'test', PORT: String(port), APP_URL: base, DB_PATH: join(dir, 'platform.sqlite'), DATA_DIR: dir, DATA_ENCRYPTION_KEY: 'a'.repeat(64) },
+    stdio: 'ignore'
+  });
+  t.after(async () => {
+    child.kill('SIGTERM');
+    if (child.exitCode === null && child.signalCode === null) await new Promise(resolve => child.once('exit', resolve));
+    await rm(dir, { recursive: true, force: true });
+  });
+  let ready = false;
+  for (let i = 0; i < 80; i++) {
+    try { if ((await fetch(`${base}/healthz`)).ok) { ready = true; break; } } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(ready, true);
+
+  const sales = await (await fetch(`${base}/sales`)).text();
+  assert.match(sales, new RegExp(`<link rel="canonical" href="${base}/sales">`));
+  assert.match(sales, /<meta name="robots" content="noindex, nofollow">/, 'local and railway.app hosts must not be indexed');
+  assert.doesNotMatch(sales, /\{\{(APP_URL|ROBOTS)\}\}/, 'template tokens must be replaced');
+  assert.doesNotMatch(sales, /raw\.githubusercontent\.com/, 'logo must be self-hosted');
+  assert.doesNotMatch(sales, /Sifted|33\.3%|41\.9%/, 'unsourced claims must stay removed');
+  assert.match(sales, /href="\/privacy"/);
+  assert.match(sales, /href="\/terms"/);
+  const ld = sales.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(ld, 'structured data present');
+  JSON.parse(ld[1].replaceAll(base, 'http://example.test'));
+
+  for (const path of ['/privacy', '/terms']) {
+    const res = await fetch(`${base}${path}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(await res.text(), /Operant Labs International Ltd/);
+  }
+  const logo = await fetch(`${base}/assets/logo.png`);
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/png');
+  const robots = await (await fetch(`${base}/robots.txt`)).text();
+  assert.match(robots, /Disallow: \//);
+  assert.equal((await fetch(`${base}/sitemap.xml`)).status, 404);
+  assert.equal((await fetch(`${base}/assets/nope.png`)).status, 404);
+});

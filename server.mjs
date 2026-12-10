@@ -360,6 +360,11 @@ function requireSession(req) {
   return session;
 }
 
+const STAGING_HOST = (() => { try { const h = new URL(APP_URL).hostname; return h.endsWith('.railway.app') || h === 'localhost' || h.startsWith('127.'); } catch { return true; } })();
+const PUBLIC_PAGES = { '/sales': 'sales.html', '/privacy': 'privacy.html', '/terms': 'terms.html' };
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+const ASSET_TYPES = { 'hero-courier.svg': 'image/svg+xml; charset=utf-8', 'hero-audit.svg': 'image/svg+xml; charset=utf-8', 'hero-client.svg': 'image/svg+xml; charset=utf-8', 'logo.png': 'image/png' };
+
 async function handle(req, res) {
   const url = new URL(req.url, APP_URL);
   const method = req.method || 'GET';
@@ -369,23 +374,38 @@ async function handle(req, res) {
     try { db.prepare('SELECT 1 AS ok').get(); return json(res,200,{ready:true,database:'ready',encryption:'configured'}); }
     catch { return json(res,503,{ready:false}); }
   }
-  if (method === 'GET' && url.pathname === '/sales') {
-    const body = await readFile(join(ROOT,'mvp','sales.html'));
+  if (method === 'GET' && Object.hasOwn(PUBLIC_PAGES, url.pathname)) {
+    const raw = await readFile(join(ROOT,'mvp',PUBLIC_PAGES[url.pathname]),'utf8');
+    const body = raw.replaceAll('{{APP_URL}}', APP_URL).replaceAll('{{ROBOTS}}', STAGING_HOST ? 'noindex, nofollow' : 'index, follow');
     res.writeHead(200,{
       'content-type':'text/html; charset=utf-8',
       'cache-control':'no-store',
       'x-content-type-options':'nosniff',
       'referrer-policy':'same-origin',
       'x-frame-options':'DENY',
-      'content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+      'content-security-policy':PAGE_CSP,
+      ...(STAGING_HOST ? {'x-robots-tag':'noindex, nofollow'} : {})
     });
     return res.end(body);
   }
+  if (method === 'GET' && url.pathname === '/robots.txt') {
+    const body = STAGING_HOST
+      ? 'User-agent: *\nDisallow: /\n'
+      : `User-agent: *\nAllow: /\nDisallow: /portal\nDisallow: /api/\n\nSitemap: ${APP_URL}/sitemap.xml\n`;
+    res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=3600','x-content-type-options':'nosniff'});
+    return res.end(body);
+  }
+  if (method === 'GET' && url.pathname === '/sitemap.xml') {
+    if (STAGING_HOST) return json(res,404,{error:'Not found'});
+    const urls = Object.keys(PUBLIC_PAGES).map(path => `  <url><loc>${APP_URL}${path}</loc></url>`).join('\n');
+    res.writeHead(200,{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=3600','x-content-type-options':'nosniff'});
+    return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+  }
   if (method === 'GET' && url.pathname.startsWith('/assets/')) {
     const assetName = url.pathname.slice('/assets/'.length);
-    if (!/^hero-(courier|audit|client)\.svg$/.test(assetName)) return json(res,404,{error:'Asset not found'});
+    if (!Object.hasOwn(ASSET_TYPES, assetName)) return json(res,404,{error:'Asset not found'});
     const body = await readFile(join(ROOT,'mvp','assets',assetName));
-    res.writeHead(200,{'content-type':'image/svg+xml; charset=utf-8','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'});
+    res.writeHead(200,{'content-type':ASSET_TYPES[assetName],'cache-control':'public, max-age=86400','x-content-type-options':'nosniff'});
     return res.end(body);
   }
   if (method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/portal' || url.pathname === '/portal.html' || url.pathname === '/audit-engine.mjs')) {
