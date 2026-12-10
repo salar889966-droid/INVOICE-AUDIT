@@ -438,7 +438,7 @@ const invoiceSummary = inv => ({ id: inv.id, number: inv.number, customerName: i
 const STAGING_HOST = (() => { try { const h = new URL(APP_URL).hostname; return h.endsWith('.railway.app') || h === 'localhost' || h.startsWith('127.'); } catch { return true; } })();
 const PUBLIC_PAGES = { '/sales': 'sales.html', '/privacy': 'privacy.html', '/terms': 'terms.html' };
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
-const ASSET_TYPES = { 'hero-courier.svg': 'image/svg+xml; charset=utf-8', 'hero-audit.svg': 'image/svg+xml; charset=utf-8', 'hero-client.svg': 'image/svg+xml; charset=utf-8', 'logo.png': 'image/png' };
+const ASSET_TYPES = { 'hero-courier.svg': 'image/svg+xml; charset=utf-8', 'hero-audit.svg': 'image/svg+xml; charset=utf-8', 'hero-client.svg': 'image/svg+xml; charset=utf-8', 'logo.png': 'image/png', 'bricolage.woff2': 'font/woff2', 'inter.woff2': 'font/woff2' };
 
 async function handle(req, res) {
   const url = new URL(req.url, APP_URL);

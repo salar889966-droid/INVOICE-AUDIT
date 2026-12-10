@@ -23,439 +23,306 @@
 ]}
 </script>
 <style>
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111;background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-a{color:#111}
-img{max-width:100%}
-.topbar{background:#FFC800;color:#0A0A0A;text-align:center;font-size:13px;font-weight:800;letter-spacing:.04em;padding:9px 16px}
-.topbar b{letter-spacing:.06em}
-header{background:#0A0A0A;color:#fff;padding:16px max(5vw,24px);display:flex;align-items:center;justify-content:space-between;gap:20px;position:sticky;top:0;z-index:10;border-bottom:4px solid #FFC800}
-.brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff}
-.brand img{width:62px;height:62px;object-fit:contain;background:#FFC800;border-radius:10px;padding:5px;display:block}
-.brand b{display:block;font-size:15px;letter-spacing:.14em;line-height:1.2}
-.brand small{display:block;font-size:11px;color:#FFC800;letter-spacing:.14em;font-weight:800;margin-top:3px}
-nav a{color:#e8e8e8;text-decoration:none;font-size:14px;font-weight:700;margin-left:22px}
-nav a:hover{color:#FFC800}
-.btn{display:inline-block;background:#FFC800;color:#0A0A0A;border:2px solid #0A0A0A;border-radius:10px;padding:13px 20px;font-weight:900;font-size:15px;cursor:pointer;text-decoration:none;box-shadow:4px 4px 0 #0A0A0A}
-.btn:hover{background:#FFD400}
-.btn.dark{background:#0A0A0A;color:#FFC800;border-color:#FFC800;box-shadow:4px 4px 0 #FFC800}
-.btn.ghost{background:#fff;color:#0A0A0A;border:2px solid #0A0A0A;box-shadow:4px 4px 0 #FFC800}
-.wrap{max-width:1180px;margin:auto;padding:0 24px}
-.hero{background:#0A0A0A;color:#fff;padding:52px 0 44px;position:relative;overflow:hidden}
-.hero-slides{position:absolute;inset:0;z-index:0}
-.hero-slide{position:absolute;inset:0;opacity:0;animation:slideFade 18s infinite}
-.hero-slide:nth-child(1){animation-delay:0s}
-.hero-slide:nth-child(2){animation-delay:6s}
-.hero-slide:nth-child(3){animation-delay:12s}
-.hero-slide img{width:100%;height:100%;object-fit:cover;display:block;animation:kenBurns 18s ease-in-out infinite;filter:brightness(.6)}
-.hero-slide.audit img{object-position:16% 50%;transform-origin:20% 50%;filter:blur(1px) brightness(.5)}
-@keyframes slideFade{0%{opacity:0}4%{opacity:1}33%{opacity:1}38%{opacity:0}100%{opacity:0}}
-@keyframes kenBurns{0%{transform:scale(1)}100%{transform:scale(1.12)}}
-.hero-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(10,10,10,.92) 0%,rgba(10,10,10,.78) 52%,rgba(10,10,10,.62) 100%),linear-gradient(0deg,rgba(10,10,10,.9) 0%,rgba(10,10,10,.25) 45%,rgba(10,10,10,.55) 100%)}
-.hero .wrap{position:relative;z-index:2}
-.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:36px;align-items:center}
-.hero-caption{display:flex;align-items:center;gap:10px;margin-top:26px;font-size:13px;font-weight:800;letter-spacing:.06em;color:#FFC800}
-.hero-caption .dot{width:8px;height:8px;border-radius:50%;background:#555}
-.hero-caption .dot.on{background:#FFC800}
-.trustbar{background:#FFC800;color:#0A0A0A;padding:14px 0;font-weight:800;font-size:14px}
-.trustbar .wrap{display:flex;gap:28px;flex-wrap:wrap;justify-content:space-between}
-.trustbar span{white-space:nowrap}
-.eyebrow{display:inline-block;background:#FFC800;color:#0A0A0A;font-size:12px;font-weight:900;letter-spacing:.14em;padding:7px 12px;border-radius:6px}
-h1{font-size:48px;line-height:1.05;letter-spacing:-.03em;margin:18px 0 16px}
-h1 mark{background:#FFC800;color:#0A0A0A;padding:0 8px;border-radius:4px}
-.lede{font-size:18px;color:#e2e2e2;max-width:620px;margin:0 0 8px}
-.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin:24px 0 16px}
-.hero-note{font-size:13px;color:#d0d0d0}
-.hero-note b{color:#FFC800}
-.proof{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px;border-top:1px solid #3a3a3a;padding-top:22px}
-.proof div b{display:block;font-size:28px;color:#FFC800;line-height:1.1}
-.proof div span{font-size:12px;color:#d0d0d0}
-.dash{background:#fff;color:#111;border-radius:14px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.5);border:1px solid #e6e6e6;max-width:380px;margin-left:auto;width:100%}
-.dash-head{background:#FFC800;color:#0A0A0A;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:12px;letter-spacing:.06em}
-.dash-head span:last-child{background:#0A0A0A;color:#FFC800;padding:4px 9px;border-radius:20px;font-size:11px}
-.dash-body{padding:14px 16px}
-.dash-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eee;font-size:13px}
-.dash-row b{font-size:14px}
-.chip{display:inline-block;font-size:12px;font-weight:900;padding:4px 9px;border-radius:20px}
-.chip.bad{background:#0A0A0A;color:#FFC800}
-.chip.ok{background:#eef6ee;color:#1d5c2e}
-.chip.warn{background:#fff3bf;color:#5c4a00}
-.bar{height:8px;background:#eee;border-radius:6px;overflow:hidden;margin:5px 0 10px}
-.bar i{display:block;height:100%;background:#FFC800}
-.bar i.black{background:#0A0A0A}
-.dash-foot{padding:11px 16px;background:#f7f7f7;font-size:12px;color:#444;border-top:1px solid #eee}
-.dash-foot b{color:#0A0A0A}
-section{padding:48px 0}
-h2{font-size:34px;line-height:1.12;letter-spacing:-.025em;margin:0 0 12px;max-width:760px}
-h2 .y{background:#FFC800;padding:0 6px;border-radius:4px}
-.sub{color:#555;max-width:760px;font-size:17px;margin:0}
-.kicker{font-size:12px;font-weight:900;letter-spacing:.16em;color:#8a6d00;text-transform:uppercase;margin:0 0 10px}
-.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
-.pillar{border:2px solid #0A0A0A;border-radius:14px;padding:24px;background:#fff;box-shadow:6px 6px 0 #FFC800}
-.pillar span{font-size:12px;font-weight:900;letter-spacing:.12em;color:#8a6d00}
-.pillar h3{margin:10px 0 8px;font-size:21px}
-.pillar p{margin:0;color:#555;font-size:15px}
-.pillar ul{margin:14px 0 0;padding-left:18px;color:#333;font-size:14px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
-.card{background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:24px}
-.card h3{margin:0 0 8px;font-size:20px}
-.card p{margin:0;color:#555;font-size:15px}
-.card .big{font-size:40px;font-weight:900;letter-spacing:-.02em}
-.surcharge{background:#0A0A0A;color:#fff;border-radius:18px;padding:32px;margin-top:28px}
-.surcharge h3{margin:0 0 6px;font-size:24px}
-.surcharge p{color:#cfcfcf;margin:0 0 20px;max-width:720px}
-.srow{display:grid;grid-template-columns:140px 1fr 70px;gap:16px;align-items:center;margin:16px 0;font-weight:800}
-.srow .track{height:16px;background:#2a2a2a;border-radius:8px;overflow:hidden}
-.srow .track i{display:block;height:100%;background:#FFC800}
-.estimator{background:#FFC800;border:2px solid #0A0A0A;border-radius:18px;padding:32px;margin-top:28px;box-shadow:8px 8px 0 #0A0A0A}
-.estimator label{display:block;font-size:14px;font-weight:900;margin:16px 0 6px}
-.estimator input{width:100%;max-width:380px;padding:13px;border-radius:10px;border:2px solid #0A0A0A;font-size:17px;background:#fff}
-.estimator output{display:block;font-size:38px;font-weight:900;margin-top:18px;letter-spacing:-.02em}
-.note{font-size:14px;color:#333;max-width:720px}
-.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:28px}
-.check{background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:18px 20px;display:flex;gap:14px}
-.check b{background:#0A0A0A;color:#FFC800;border-radius:8px;min-width:36px;height:36px;display:grid;place-items:center;font-size:14px}
-.check strong{display:block;font-size:16px}
-.check small{color:#555;font-size:14px}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e2e2e2}
-th,td{text-align:left;padding:14px 16px;border-bottom:1px solid #eee;font-size:15px}
-th{background:#0A0A0A;color:#fff}
-td:last-child{font-weight:800}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px}
-.step{background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:22px}
-.step span{font-size:12px;font-weight:900;letter-spacing:.12em;color:#8a6d00}
-.step h3{margin:10px 0 8px;font-size:18px}
-.step p{margin:0;color:#555;font-size:14px}
-.split{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;align-items:start}
-form{background:#fff;border:2px solid #0A0A0A;border-radius:16px;padding:28px;box-shadow:8px 8px 0 #FFC800}
-form label{display:block;font-weight:800;font-size:14px;margin:16px 0 6px}
-form input,form textarea,form select{width:100%;padding:12px;border:1px solid #c9c9c9;border-radius:10px;font:inherit}
-form input:focus,form textarea:focus{outline:3px solid #FFC800;border-color:#0A0A0A}
-form .err{color:#9c1c1c;font-size:13px;min-height:18px;margin:4px 0 0}
-.faq details{background:#fff;border:1px solid #e2e2e2;border-radius:12px;padding:16px 20px;margin-top:12px}
-.faq summary{font-weight:800;cursor:pointer;font-size:16px}
-.faq p{color:#555}
-.cta-band{background:#0A0A0A;color:#fff;padding:56px 0;text-align:center}
-.cta-band h2{color:#fff;margin-left:auto;margin-right:auto}
-.cta-band p{color:#cfcfcf;max-width:640px;margin:0 auto 24px}
-footer{background:#0A0A0A;color:#d5d5d5;padding:40px max(5vw,24px);font-size:14px;border-top:4px solid #FFC800}
-footer a{color:#FFC800}
-footer strong{color:#fff}
-
-@media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:28px}.dash{max-width:440px;margin:0 auto}}
-@media(max-width:560px){.hero{padding:38px 0 32px}h1{font-size:32px}.dash{max-width:100%}}
-
-@media(max-width:900px){h1{font-size:38px}.hero-grid{grid-template-columns:1fr}.hero{padding:44px 0 36px}.dash{margin-left:0}.proof{grid-template-columns:1fr 1fr}.pillars,.grid3,.steps{grid-template-columns:1fr 1fr}.checks{grid-template-columns:1fr}.split{grid-template-columns:1fr}nav{display:none}}
-@media(max-width:560px){h1{font-size:31px}h2{font-size:27px}.pillars,.grid3,.steps,.proof{grid-template-columns:1fr}.hero-cta{flex-direction:column}.brand img{width:52px;height:52px}.srow{grid-template-columns:100px 1fr 56px}.trustbar .wrap{gap:10px}.hero-slide img{object-position:62% 50%}}
-@media(prefers-reduced-motion:reduce){.hero-slide,.hero-slide img{animation:none}.hero-slide:nth-child(1){opacity:1}}
-
-/* Visual refresh: calmer surfaces, stronger hierarchy, and a cleaner report preview */
-:root{--ink:#111318;--muted:#5b6470;--accent:#ffc800;--surface:#ffffff;--surface-soft:#f5f7fa;--line:#e4e8ee}
-body{background:var(--surface-soft);color:var(--ink)}
-header{padding-top:12px;padding-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
-.hero{padding:60px 0 52px}
-.hero-grid{grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr);gap:48px}
-h1{font-size:clamp(38px,4.2vw,54px);line-height:1.04;max-width:720px}
-.lede{font-size:17px;line-height:1.7}
-.btn{border:1px solid #111;border-radius:12px;box-shadow:0 5px 0 #111;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
-.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 #111}
-.btn.dark{border:1px solid var(--accent);box-shadow:0 5px 0 var(--accent)}
-.dash{max-width:350px;border:1px solid rgba(255,255,255,.65);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.34);position:relative;isolation:isolate}
-.dash:before{content:"";position:absolute;inset:-1px;border-radius:19px;padding:1px;background:linear-gradient(145deg,#fff7cc,#ffc800 38%,#d7dde5 72%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2}
-.dash-head{background:#14171d;color:#fff;padding:14px 18px;font-size:11px;letter-spacing:.1em}
-.dash-head span:last-child{background:var(--accent);color:#111;padding:5px 10px;font-size:10px}
-.dash-body{padding:18px 20px 16px}
-.dash-row{padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;color:#59616c}
-.dash-row b{font-size:15px;color:#171a20}
-.dash-row small{color:#7a8390}
-.dash .chip{font-size:10px;letter-spacing:.04em;padding:5px 9px}
-.dash .chip.bad{background:#fff0ed;color:#b93824;border:1px solid #ffd5cc}
-.dash .chip.ok{background:#eaf7ef;color:#17643a;border:1px solid #ccebd8}
-.dash .chip.warn{background:#fff7dc;color:#806000;border:1px solid #f4e2a3}
-.dash .bar{height:7px;background:#edf0f4;margin:6px 0 12px}
-.dash .bar i{background:linear-gradient(90deg,#ffc800,#ffdf62)}
-.dash .bar i.black{background:#222831}
-.dash-foot{padding:13px 18px;background:#f7f8fa;color:#59616c;font-size:11px;line-height:1.5}
-.pillar{border:1px solid var(--line);box-shadow:0 10px 28px rgba(16,24,40,.06);border-radius:16px;transition:transform .2s ease,box-shadow .2s ease}
-.pillar:hover,.card:hover,.step:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(16,24,40,.09)}
-.card,.step{border:1px solid var(--line);box-shadow:0 8px 24px rgba(16,24,40,.04);border-radius:16px;transition:transform .2s ease,box-shadow .2s ease}
-section[style*="background:#f7f7f7"]{background:var(--surface-soft)!important}
-.estimator{border:1px solid #e1b400;border-radius:20px;box-shadow:0 14px 34px rgba(17,19,24,.12)}
-form{border:1px solid #e2e6ec;box-shadow:0 14px 34px rgba(0,0,0,.16);border-radius:18px}
-.faq details{border:1px solid var(--line);box-shadow:0 5px 18px rgba(16,24,40,.035)}
-
-
-/* Premium polish pass: sharper hero, calmer yellow, and responsive report preview */
-.hero{background:#10151d;padding:66px 0 58px}
-.hero-slide img{filter:brightness(.82) saturate(.88) contrast(1.04);opacity:.94}
-.hero-slide.audit img{filter:brightness(.84) saturate(.9) contrast(1.04);transform-origin:center}
-.hero-shade{background:linear-gradient(90deg,rgba(7,12,19,.82) 0%,rgba(7,12,19,.62) 48%,rgba(7,12,19,.42) 100%),linear-gradient(0deg,rgba(7,12,19,.72),rgba(7,12,19,.12) 55%,rgba(7,12,19,.34))}
-.hero-grid{grid-template-columns:minmax(0,1.08fr) minmax(340px,.92fr);gap:56px}
-.hero .wrap{max-width:1240px}
-.dash{max-width:410px;width:100%;margin-left:auto}
-.dash-head{background:#171d27;border-bottom:3px solid #e4b500}
-.dash-body{padding:17px 20px}
-.dash-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.dash-row>span:first-child{min-width:0;flex:1}
-.dash-row>span:first-child b{display:inline-block;line-height:1.35;overflow-wrap:anywhere}
-.dash-row>span:last-child{flex:0 0 auto;white-space:nowrap}
-.dash-row b{font-size:14px}
-.dash-row small{font-size:11px}
-.dash .chip{white-space:nowrap;flex-shrink:0}
-.dash .bar{margin-left:0;margin-right:0}
-.dash-foot{font-size:11px}
-.eyebrow{background:#ffd84d;border-radius:999px;padding:8px 14px}
-h1{max-width:760px}
-.hero-cta{gap:16px}
-.proof{gap:18px}
-.proof div b{font-size:30px}
-.trustbar{background:#f5c400;border-top:1px solid #e0b300;border-bottom:1px solid #e0b300}
-section{padding:64px 0}
-section[style*="background:#f7f7f7"]{background:#f2f4f7!important}
-#report table{min-width:720px;box-shadow:0 12px 30px rgba(16,24,40,.06)}
-#report th{background:#171d27}
-#report td{line-height:1.45;vertical-align:top}
-#report td:last-child{white-space:nowrap}
-#report tbody tr:nth-child(even){background:#fafbfc}
-#report tbody tr:hover{background:#fff8db}
-.surcharge{box-shadow:0 18px 42px rgba(0,0,0,.14)}
-.estimator{background:linear-gradient(135deg,#ffe27a,#ffcf21);border-color:#d8aa00}
-form{background:#fff}
-footer{border-top-width:3px}
-@media(max-width:900px){
- .hero-grid{grid-template-columns:1fr;gap:32px}
- .dash{max-width:520px;margin:0}
- .hero{padding:48px 0 42px}
-}
-@media(max-width:560px){
- .hero{padding:38px 0 34px}
- .hero-slide img{object-position:58% 50%;filter:brightness(.78) saturate(.82)}
- .hero-slide.audit img{filter:brightness(.82) saturate(.86)}
- .hero-shade{background:linear-gradient(90deg,rgba(7,12,19,.84),rgba(7,12,19,.58)),linear-gradient(0deg,rgba(7,12,19,.76),rgba(7,12,19,.18))}
- .dash{max-width:100%;border-radius:15px}
- .dash-body{padding:13px 14px}
- .dash-row{gap:8px;padding:9px 0}
- .dash-row b{font-size:13px}
- .dash .chip{font-size:9px;padding:4px 7px}
- .proof{grid-template-columns:1fr 1fr}
- section{padding:46px 0}
- .trustbar .wrap{justify-content:flex-start}
-}
-@media(prefers-reduced-motion:reduce){.hero-slide img{transform:none}}
-
-
-/* SIB-inspired enterprise redesign — Carrier Audit brand adaptation */
+@font-face{font-family:"Bricolage";src:url(/assets/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"InterV";src:url(/assets/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
- --navy:#123b67;--navy-deep:#0d2b50;--blue:#1e4d8c;--teal:#27a9bd;--cyan:#40b8d0;
- --ink:#243447;--muted:#5b6878;--body:#f3f6fa;--surface:#fff;--line:#dfe6ee;
- --soft:#eaf2f8;--shadow:0 16px 42px rgba(17,45,78,.09);
+ --night:#06152B;--navy:#0B2447;--navy2:#123B67;--blue:#1E4D8C;--teal:#27A9BD;--glow:#5CE1E6;
+ --mint:#3DD9A0;--coral:#FF6B5E;--amber:#FFB547;
+ --paper:#F2F7FB;--white:#fff;--ink:#0B1F38;--muted:#566579;--line:#DCE6F0;
+ --display:"Bricolage",ui-sans-serif,system-ui,sans-serif;--body:"InterV",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 }
-html{scroll-padding-top:92px}
-body{font-family:Roboto,Arial,sans-serif;color:var(--ink);background:linear-gradient(180deg,#f5f8fb 0%,#edf2f7 100%);line-height:1.65}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;font-family:var(--body);color:var(--ink);background:var(--white);line-height:1.6;-webkit-font-smoothing:antialiased}
+img{max-width:100%}
 a{color:var(--blue)}
-.topbar{background:var(--navy-deep);color:#fff;padding:8px 16px;font-size:11px;letter-spacing:.12em}
-header{background:rgba(255,255,255,.94);color:var(--navy);border-bottom:1px solid #dce5ed;box-shadow:0 4px 18px rgba(13,43,80,.06);backdrop-filter:blur(14px);padding:12px max(5vw,24px)}
-.brand{color:var(--navy)}
-.brand img{background:#fff;border:1px solid #e5ebf1;border-radius:12px;padding:4px}
-.brand b{font-size:14px;letter-spacing:.12em;color:var(--navy)}
-.brand small{color:var(--teal);letter-spacing:.12em}
-nav a{color:#35516f;font-size:13px;font-weight:700;margin-left:20px}
-nav a:hover{color:var(--teal)}
-.btn,.btn.dark,.btn.ghost{background:#fff;color:var(--navy);border:1px solid #8fcbd6;border-radius:12px;box-shadow:0 4px 12px rgba(18,59,103,.07);font-weight:800;padding:13px 20px;transition:all .2s ease}
-.btn:hover,.btn.dark:hover,.btn.ghost:hover{background:#eaf7fa;color:var(--navy);border-color:var(--teal);transform:translateY(-2px);box-shadow:0 8px 20px rgba(18,59,103,.12)}
-.btn.dark{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 5px 14px rgba(13,43,80,.16)}
-.btn.dark:hover{background:#1d568c;color:#fff}
-.wrap{max-width:1200px}
-.hero{background:linear-gradient(125deg,#f8fbfd 0%,#edf4f9 55%,#e5eff6 100%);color:var(--navy);padding:76px 0 70px;overflow:hidden}
-.hero-slides{display:none}
-.hero:before{content:"";position:absolute;width:620px;height:620px;right:-180px;top:-240px;border-radius:50%;background:radial-gradient(circle,rgba(64,184,208,.18),rgba(64,184,208,0) 68%);pointer-events:none}
-.hero:after{content:"";position:absolute;width:420px;height:420px;left:-240px;bottom:-280px;border-radius:50%;background:radial-gradient(circle,rgba(30,77,140,.09),rgba(30,77,140,0) 70%);pointer-events:none}
-.hero-shade{display:none}
-.hero-grid{grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr);gap:68px;align-items:center}
-.hero .wrap{max-width:1240px}
-.eyebrow{background:#e1f3f6;color:#176c7b;border:1px solid #b9e3e9;border-radius:999px;font-size:11px;letter-spacing:.12em;padding:8px 14px}
-h1{font-size:clamp(42px,4.7vw,62px);line-height:1.04;letter-spacing:-.045em;color:var(--navy);font-weight:800;max-width:720px;margin:22px 0 20px}
-h1 mark{background:linear-gradient(transparent 62%,#bce9ef 62%);color:var(--navy);padding:0 3px;border-radius:0}
-.lede{color:#526579;font-size:17px;line-height:1.75;max-width:650px}
-.hero-cta{gap:14px;margin:28px 0 16px}
-.hero-note{color:#68788a;font-size:13px}
-.hero-note b{color:var(--navy)}
-.hero-caption{color:var(--blue);font-size:12px}
-.hero-caption .dot{background:#c2d0dc}
-.hero-caption .dot.on{background:var(--teal)}
-.proof{border-top:1px solid #d5e0e9;gap:18px;margin-top:34px;padding-top:24px}
-.proof div b{color:var(--navy);font-size:29px}
-.proof div span{color:#65778a;line-height:1.5}
-.dash{max-width:480px;margin:0 auto;width:100%;background:#fff;border:1px solid #dce6ee;border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(13,43,80,.15);position:relative}
-.dash:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,var(--navy),var(--teal),#9adce5)}
-.dash-head{background:#fff;color:var(--navy);padding:22px 24px 16px;border-bottom:1px solid #e7edf2;font-size:11px;letter-spacing:.12em}
-.dash-head span:last-child{background:#e6f5f7;color:#167487;border:1px solid #c4e8ed;padding:6px 10px;border-radius:999px;font-size:10px}
-.dash-body{padding:20px 24px}
-.dash-row{display:flex;align-items:center;justify-content:space-between;gap:18px;min-width:0;padding:12px 0;border-bottom:1px solid #edf1f5;color:#617185;font-size:13px}
-.dash-row>span:first-child{flex:1 1 auto;min-width:0}
-.dash-row>span:last-child{flex:0 0 auto;white-space:nowrap}
-.dash-row b{font-size:15px;color:#233d59;line-height:1.4}
-.dash-row small{font-size:11px;color:#8090a0}
-.dash .chip{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.04em;padding:6px 10px;border-radius:999px}
-.dash .chip.ok{background:#e8f6ee;color:#26734a;border:1px solid #cce8d7}
-.dash .chip.bad{background:#fff0ee;color:#b34b40;border:1px solid #f5d2cd}
-.dash .chip.warn{background:#fff7e8;color:#94651c;border:1px solid #f2e1bd}
-.dash .bar{height:8px;background:#edf2f6;border-radius:9px;margin:7px 0 14px}
-.dash .bar i{background:linear-gradient(90deg,#218da4,#40b8d0);border-radius:9px}
-.dash .bar i.black{background:#d38c62}
-.dash-foot{background:#f7fafc;color:#64778a;padding:16px 24px;font-size:12px;border-top:1px solid #e7edf2}
-.trustbar{background:#fff;color:var(--navy);border-top:1px solid #dce7ef;border-bottom:1px solid #dce7ef;padding:17px 0;font-size:13px}
-.trustbar .wrap{justify-content:space-between;gap:18px}
-.trustbar span{white-space:normal}
-section{padding:78px 0}
-section[style*="background:#f7f7f7"],#report,#estimator,#compare{background:#edf3f8!important}
-.kicker{color:#168096;font-size:11px;letter-spacing:.16em}
-h2{color:var(--navy);font-size:clamp(30px,3vw,40px);line-height:1.15;letter-spacing:-.035em;font-weight:800}
-h2 .y{background:#d8f0f3;color:var(--navy);padding:0 7px;border-radius:5px}
-.sub{color:#607185;font-size:16px;line-height:1.75}
-.pillars,.grid3,.steps{gap:20px;margin-top:34px}
-.pillar,.card,.step{background:#fff;border:1px solid #dfe7ef;border-radius:18px;padding:26px;box-shadow:0 10px 28px rgba(13,43,80,.055);transition:transform .2s ease,box-shadow .2s ease}
-.pillar:hover,.card:hover,.step:hover{transform:translateY(-4px);box-shadow:0 18px 38px rgba(13,43,80,.11)}
-.pillar span,.step span{color:#168096;font-size:11px;letter-spacing:.13em}
-.pillar h3,.card h3,.step h3{color:var(--navy);font-weight:800}
-.pillar p,.pillar ul,.card p,.step p{color:#627286}
-.card .big{color:var(--teal);font-size:38px}
-.surcharge{background:linear-gradient(135deg,#123b67,#0d2b50);border:1px solid #285982;border-radius:20px;padding:34px;box-shadow:0 18px 42px rgba(13,43,80,.16)}
-.surcharge h3{color:#fff}
-.surcharge p{color:#d5e1eb}
-.srow{color:#fff}
-.srow .track{background:rgba(255,255,255,.16)}
-.srow .track i{background:linear-gradient(90deg,#40b8d0,#8ad9e4)}
-.estimator{background:linear-gradient(135deg,#e4f4f7,#f7fbfd);border:1px solid #c6e4e9;border-radius:20px;padding:34px;box-shadow:0 14px 36px rgba(13,43,80,.08)}
-.estimator label{color:var(--navy)}
-.estimator input{border:1px solid #bdccd9;border-radius:10px;background:#fff;color:var(--navy)}
-.estimator input:focus{outline:3px solid rgba(64,184,208,.22);border-color:var(--teal)}
-.estimator output{color:var(--navy);font-size:clamp(30px,3vw,40px)}
-.note{color:#607185}
-.check{background:#fff;border:1px solid #dfe7ef;border-radius:14px;box-shadow:0 6px 18px rgba(13,43,80,.04)}
-.check b{background:#e4f4f7;color:#167487;border:1px solid #c9e9ed}
-.check strong{color:var(--navy)}
-.check small{color:#687a8d}
-table{border:1px solid #dce5ed;border-radius:14px;box-shadow:0 12px 28px rgba(13,43,80,.06)}
-th{background:var(--navy-deep);color:#fff}
-td{color:#4e6277;border-bottom:1px solid #e8eef3}
-#report tbody tr:nth-child(even){background:#f7fafc}
-#report tbody tr:hover{background:#edf8fa}
-#report td:last-child{color:var(--navy);font-weight:800}
-form{background:#fff;border:1px solid #dce5ed;border-radius:18px;padding:30px;box-shadow:0 18px 42px rgba(0,0,0,.14)}
-form label{color:var(--navy)}
-form input,form textarea,form select{border:1px solid #c9d5df;border-radius:10px;color:var(--ink)}
-form input:focus,form textarea:focus{outline:3px solid rgba(64,184,208,.22);border-color:var(--teal)}
-.faq details{background:#fff;border:1px solid #dfe7ef;border-radius:14px;padding:18px 22px;box-shadow:0 5px 16px rgba(13,43,80,.035)}
-.faq summary{color:var(--navy)}
-.faq p{color:#607185}
-#enquiry{background:linear-gradient(135deg,#123b67,#0d2b50)!important;color:#fff}
-#enquiry .kicker{color:#78d0dc!important}
-#enquiry h2{color:#fff!important}
-#enquiry p{color:#d4e0ea!important}
-.cta-band{background:var(--navy-deep);color:#fff}
-.cta-band h2{color:#fff}
-.cta-band p{color:#d4e0ea}
-footer{background:#0d2b50;color:#d7e2eb;border-top:1px solid #2a557d;padding:54px max(5vw,24px)}
-footer a{color:#7dd4df}
-footer strong{color:#fff}
-@media(max-width:900px){
- .hero{padding:58px 0 54px}
- .hero-grid{grid-template-columns:1fr;gap:36px}
- .dash{max-width:560px;margin:0 auto}
- .proof{grid-template-columns:repeat(4,1fr)}
-}
-@media(max-width:560px){
- .hero{padding:42px 0 40px}
- h1{font-size:36px;line-height:1.08}
- h2{font-size:29px}
- section{padding:54px 0}
- .hero-grid{gap:28px}
- .dash{border-radius:17px}
- .dash-head{padding:18px 17px 13px}
- .dash-body{padding:14px 17px}
- .dash-row{gap:10px;padding:10px 0}
- .dash-row b{font-size:13px}
- .dash .chip{font-size:9px;padding:5px 7px}
- .dash-foot{padding:13px 17px}
- .proof{grid-template-columns:1fr 1fr;gap:16px}
- .trustbar .wrap{justify-content:flex-start}
- .hero-cta{flex-direction:column;align-items:stretch}
- .hero-cta .btn{text-align:center}
- .pillars,.grid3,.steps,.checks{grid-template-columns:1fr}
- .surcharge,.estimator{padding:23px}
- .srow{grid-template-columns:90px 1fr 52px;gap:9px;font-size:13px}
- form{padding:22px}
- nav{display:none}
-}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+:focus-visible{outline:3px solid var(--glow);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1180px;margin:auto;padding:0 24px}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.06;margin:0}
+h2{font-size:clamp(30px,4vw,46px);font-weight:700;max-width:18ch}
+h3{font-size:21px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:18px;max-width:62ch;margin:16px 0 0}
+.dark .sub{color:#A9BDD3}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 26px;font:700 16px var(--body);cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s,background .2s}
+.btn.primary{background:linear-gradient(135deg,var(--glow),var(--teal));color:#04223A;box-shadow:0 8px 28px rgba(39,169,189,.4)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 12px 34px rgba(92,225,230,.5)}
+.btn.line{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.btn.line:hover{box-shadow:inset 0 0 0 2px var(--glow);color:var(--glow)}
+.btn.navy{background:var(--navy2);color:#fff}
+.btn.navy:hover{background:var(--blue)}
+section{padding:96px 0}
+.dark{background:var(--night);color:#fff}
+.tint{background:var(--paper)}
 
+/* top bar and header */
+.topbar{background:var(--night);color:#A9BDD3;text-align:center;font-size:13px;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.topbar b{color:var(--glow);font-weight:600}
+header.site{position:sticky;top:0;z-index:50;background:rgba(6,21,43,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
+header.site .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:72px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff}
+.brand img{width:44px;height:44px;border-radius:10px;background:#fff;padding:4px;object-fit:contain}
+.brand b{display:block;font:700 15px var(--display);letter-spacing:.1em}
+.brand small{display:block;color:var(--glow);font-size:11px;letter-spacing:.12em;font-weight:600}
+nav.main a{color:#CFE0F1;text-decoration:none;font-size:14px;font-weight:600;margin-left:26px;transition:color .2s}
+nav.main a:hover{color:var(--glow)}
+header.site .btn{padding:10px 20px;font-size:14px}
 
-.hero-grid-bg{position:absolute;inset:0;z-index:0;background-image:linear-gradient(rgba(30,77,140,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(30,77,140,.07) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 75% 40%,#000 0%,transparent 70%);mask-image:radial-gradient(ellipse at 75% 40%,#000 0%,transparent 70%)}
-.ledger{background:#0b2442;border:1px solid #1e4d8c;border-radius:14px;box-shadow:0 24px 60px rgba(13,43,80,.35);width:100%;max-width:470px;margin-left:auto;font-variant-numeric:tabular-nums;overflow:hidden}
-.lg-head{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;background:#123b67;color:#fff;font-weight:700;font-size:13px;border-bottom:1px solid #1e4d8c}
-.lg-state{background:#27a9bd;color:#06223d;font-weight:800;padding:2px 10px;border-radius:20px;font-size:12px}
+/* hero */
+.hero{position:relative;overflow:hidden;background:radial-gradient(1200px 600px at 78% 40%,#10386B 0%,transparent 60%),radial-gradient(800px 500px at 10% 100%,#0A3A55 0%,transparent 60%),var(--night);color:#fff;padding:84px 0 72px}
+.routes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.routes .lane{fill:none;stroke:rgba(92,225,230,.22);stroke-width:1.5;stroke-dasharray:3 9}
+.routes .node{fill:var(--glow);opacity:.8}
+.routes .ring{fill:none;stroke:var(--glow);stroke-width:1.2;opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 3.6s ease-out infinite}
+@keyframes ping{0%{opacity:.7;transform:scale(.4)}100%{opacity:0;transform:scale(2.6)}}
+.parcel{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:var(--glow);box-shadow:0 0 14px 3px rgba(92,225,230,.7);offset-rotate:0deg;animation:travel var(--d,12s) linear infinite;animation-delay:var(--delay,0s);opacity:0}
+@keyframes travel{0%{offset-distance:0%;opacity:0}6%{opacity:1}92%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.hero .wrap{position:relative;z-index:2}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(92,225,230,.35);background:rgba(92,225,230,.08);color:var(--glow);font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--glow);box-shadow:0 0 0 0 rgba(92,225,230,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(92,225,230,0)}100%{box-shadow:0 0 0 0 rgba(92,225,230,0)}}
+h1{font-size:clamp(40px,5.6vw,72px);font-weight:800;margin:22px 0 22px;letter-spacing:-.035em}
+h1 em{font-style:normal;background:linear-gradient(100deg,var(--glow),var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:19px;color:#BCD0E4;max-width:56ch;margin:0}
+.cta-row{display:flex;gap:14px;flex-wrap:wrap;margin:34px 0 16px}
+.fine{font-size:14px;color:#8FA8C2;max-width:56ch;margin:0}
+.fine b{color:#fff;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:10px 34px;margin-top:40px;padding-top:26px;border-top:1px solid rgba(255,255,255,.12);justify-content:start}
+.stats b{display:block;font:800 34px var(--display);letter-spacing:-.02em;color:#fff}
+.stats span{font-size:13px;color:#8FA8C2;display:block;max-width:15ch;line-height:1.35}
+.stats b span{display:inline;font:inherit;color:inherit;max-width:none;line-height:inherit}
+
+/* ledger */
+.ledger{background:rgba(9,29,58,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(92,225,230,.28);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 6px rgba(92,225,230,.05);width:100%;max-width:480px;margin-left:auto;font-variant-numeric:tabular-nums;overflow:hidden}
+.lg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.1);font:600 14px var(--body);color:#fff}
+.lg-state{background:rgba(92,225,230,.16);color:var(--glow);padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700}
 .lg-rows{list-style:none;margin:0;padding:6px 0;position:relative}
-.lg-rows li{display:grid;grid-template-columns:1fr auto;column-gap:14px;padding:9px 16px 9px 19px;border-left:3px solid transparent;font-size:13.5px;color:#e8e8e8;transition:background .3s,border-color .3s,opacity .3s}
+.lg-rows li{display:grid;grid-template-columns:1fr auto;column-gap:14px;padding:9px 18px 9px 21px;border-left:3px solid transparent;font-size:14px;color:#E8F1FA;transition:background .3s,border-color .3s,opacity .3s}
 .lg-rows .a{text-align:right;font-weight:700}
-.lg-rows .t{grid-column:1/3;font-size:12px;color:#8d8d8d;transition:color .3s;min-height:17px}
-.lg-rows li.pass{border-left-color:#2FA36B}.lg-rows li.pass .t{color:#58c48b}
-.lg-rows li.flag{border-left-color:#FF5A4F;background:rgba(255,90,79,.1)}.lg-rows li.flag .t{color:#ff8a82;font-weight:700}
-.lg-rows li.review{border-left-color:#F5B83D;background:rgba(245,184,61,.1)}.lg-rows li.review .t{color:#F5B83D;font-weight:700}
-.lg-rows li.pending{opacity:.45;border-left-color:transparent;background:none}.lg-rows li.pending .t{visibility:hidden}
-.lg-rows li.scan{opacity:1;background:rgba(255,255,255,.06)}.lg-rows li.scan .t{visibility:visible;color:#bbb}
-.lg-beam{position:absolute;left:0;right:0;top:6px;height:2px;background:#40b8d0;box-shadow:0 0 14px 3px rgba(64,184,208,.6);opacity:0;transition:top .45s cubic-bezier(.4,0,.2,1),opacity .3s;pointer-events:none}
+.lg-rows .t{grid-column:1/3;font-size:12px;color:#7F97B1;min-height:17px}
+.lg-rows li.pass{border-left-color:var(--mint)}.lg-rows li.pass .t{color:var(--mint)}
+.lg-rows li.flag{border-left-color:var(--coral);background:rgba(255,107,94,.1)}.lg-rows li.flag .t{color:#FF9A90;font-weight:700}
+.lg-rows li.review{border-left-color:var(--amber);background:rgba(255,181,71,.1)}.lg-rows li.review .t{color:var(--amber);font-weight:700}
+.lg-rows li.pending{opacity:.4;border-left-color:transparent;background:none}.lg-rows li.pending .t{visibility:hidden}
+.lg-rows li.scan{opacity:1;background:rgba(255,255,255,.07)}.lg-rows li.scan .t{color:#B6C8DB}
+.lg-beam{position:absolute;left:0;right:0;top:6px;height:2px;background:var(--glow);box-shadow:0 0 16px 4px rgba(92,225,230,.6);opacity:0;transition:top .45s cubic-bezier(.4,0,.2,1),opacity .3s;pointer-events:none}
 .lg-beam.on{opacity:1}
-.lg-foot{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 16px;border-top:1px solid #1e4d8c;font-size:12.5px;color:#a9bdd3}
-.lg-foot b{color:#fff;font-weight:800}
-.lg-foot span:last-child b{color:#6fd3e6}
-.lg-note{margin:0;padding:0 16px 14px;font-size:11.5px;color:#8d8d8d;line-height:1.45}
-@media (max-width:900px){.ledger{margin:8px 0 0;max-width:none}}
-@media (prefers-reduced-motion:reduce){.lg-beam{display:none}}
+.lg-foot{display:flex;flex-wrap:wrap;gap:6px 18px;padding:13px 18px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:#8FA8C2}
+.lg-foot b{color:#fff}.lg-foot span:last-child b{color:var(--glow)}
+.lg-note{margin:0;padding:0 18px 16px;font-size:12px;color:#6F89A6;line-height:1.5}
+
+/* trust strip */
+.strip{background:var(--navy);color:#CFE0F1;padding:18px 0;font-size:14px;font-weight:600}
+.strip .wrap{display:flex;justify-content:space-between;gap:12px 28px;flex-wrap:wrap}
+.strip span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--glow);margin-right:10px;vertical-align:middle}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:1fr 70px 1.1fr 70px 1fr;align-items:center;margin-top:52px}
+.pipe-col{display:grid;gap:12px}
+.chip{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 6px 18px rgba(11,36,71,.06)}
+.chip b{display:block;font:700 16px var(--display)}
+.chip small{color:var(--muted);font-size:13px}
+.link{height:100%;min-height:46px;position:relative;display:flex;align-items:center}
+.link::before{content:"";flex:1;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--teal) 0 10px,transparent 10px 20px);background-size:20px 3px;animation:flow 1.1s linear infinite;opacity:.8}
+@keyframes flow{to{background-position:20px 0}}
+.engine{background:linear-gradient(160deg,var(--navy2),var(--night));color:#fff;border-radius:22px;padding:28px 26px;box-shadow:0 24px 60px rgba(11,36,71,.35);position:relative;overflow:hidden}
+.engine::after{content:"";position:absolute;left:-30%;right:-30%;height:60px;top:-60px;background:linear-gradient(180deg,transparent,rgba(92,225,230,.22),transparent);animation:sweep 4.2s ease-in-out infinite}
+@keyframes sweep{0%{top:-60px}100%{top:110%}}
+.engine h3{color:#fff;font-size:24px;margin-bottom:6px}
+.engine p{margin:0 0 14px;color:#A9BDD3;font-size:14px}
+.engine ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px;color:#E3EEF8}
+.engine li::before{content:"✓";color:var(--mint);font-weight:800;margin-right:7px}
+.out{border-color:rgba(39,169,189,.45);background:linear-gradient(180deg,#fff,#EFFAFC)}
+.principles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}
+.principles div{border-top:3px solid var(--teal);padding-top:16px}
+.principles p{margin:8px 0 0;color:var(--muted);font-size:15px}
+
+/* report table */
+.report{margin-top:40px;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(11,36,71,.08)}
+.report table{width:100%;border-collapse:collapse;font-size:15px}
+.report th{background:var(--navy);color:#CFE0F1;text-align:left;padding:14px 18px;font-size:13px;font-weight:600}
+.report td{padding:15px 18px;border-top:1px solid var(--line);vertical-align:top}
+.report tbody tr{transition:background .2s}.report tbody tr:hover{background:#F6FAFD}
+.report td:first-child{font-weight:600;white-space:nowrap}
+.st{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.st.flag{background:#FFE6E3;color:#B3261E}.st.review{background:#FFF1D6;color:#8A5A00}.st.pass{background:#DDF6EC;color:#116B47}
+.reveal-rows tbody tr{opacity:0;transform:translateX(-14px);transition:opacity .5s,transform .5s}
+.reveal-rows.in tbody tr{opacity:1;transform:none}
+.reveal-rows.in tbody tr:nth-child(2){transition-delay:.12s}.reveal-rows.in tbody tr:nth-child(3){transition-delay:.24s}.reveal-rows.in tbody tr:nth-child(4){transition-delay:.36s}.reveal-rows.in tbody tr:nth-child(5){transition-delay:.48s}.reveal-rows.in tbody tr:nth-child(6){transition-delay:.6s}
+.note{font-size:14px;color:var(--muted);margin-top:18px;max-width:74ch}
+.table-scroll{overflow-x:auto}
+
+/* leaks */
+.leaks{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px}
+.leak{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:28px;transition:transform .3s,border-color .3s,background .3s}
+.leak:hover{transform:translateY(-6px);border-color:rgba(92,225,230,.5);background:rgba(92,225,230,.06)}
+.leak h3{color:#fff;margin:22px 0 10px;font-size:22px}
+.leak p{margin:0;color:#A9BDD3;font-size:15px}
+.art{height:96px;position:relative}
+.dup span{position:absolute;left:0;height:34px;width:150px;border-radius:9px;background:#10386B;border:1px solid rgba(92,225,230,.4);color:#CFE0F1;font-size:12px;padding:8px 12px}
+.dup span:nth-child(1){top:6px}
+.dup span:nth-child(2){top:6px;animation:dupe 3.4s ease-in-out infinite;border-color:var(--coral);background:rgba(255,107,94,.18)}
+@keyframes dupe{0%,25%{transform:translate(0,0);opacity:0}45%,75%{transform:translate(18px,26px);opacity:1}100%{transform:translate(18px,26px);opacity:0}}
+.bars{display:flex;align-items:flex-end;gap:10px}
+.bars i{flex:0 0 26px;border-radius:6px 6px 2px 2px;background:#1E4D8C;height:var(--h);transform-origin:bottom;animation:grow 3.6s ease-in-out infinite;animation-delay:var(--dl,0s)}
+.bars i.x{background:var(--amber)}
+@keyframes grow{0%,10%{transform:scaleY(.2)}40%,85%{transform:scaleY(1)}100%{transform:scaleY(.2)}}
+.fx{display:flex;align-items:center;gap:14px;font:700 22px var(--display);color:#fff}
+.fx small{display:block;font:500 12px var(--body);color:#8FA8C2}
+.fx .arrow{flex:1;height:3px;background:repeating-linear-gradient(90deg,var(--glow) 0 8px,transparent 8px 16px);background-size:16px 3px;animation:flow .9s linear infinite}
+.fx .bad{color:var(--coral)}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+.rules div{border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:26px;color:#A9BDD3;font-size:15px}
+.rules h3{color:#fff;margin-bottom:8px;font-size:20px}
+
+/* estimator */
+.est{margin-top:44px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:stretch}
+.est-form{background:#fff;border:1px solid var(--line);border-radius:20px;padding:30px;display:grid;gap:6px;align-content:start}
+label{font-size:14px;font-weight:600;margin-top:10px;display:block}
+input,select,textarea{width:100%;padding:13px 14px;border:1px solid #C9D8E6;border-radius:12px;font:16px var(--body);color:var(--ink);background:#fff}
+input:focus,select:focus,textarea:focus{border-color:var(--teal);outline:3px solid rgba(39,169,189,.25)}
+.est-out{background:linear-gradient(160deg,var(--navy2),var(--night));color:#fff;border-radius:20px;padding:34px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.est-out output{font:800 clamp(40px,5vw,64px) var(--display);letter-spacing:-.03em;color:var(--glow);line-height:1}
+.est-out p{margin:0;color:#A9BDD3;font-size:14px}
+
+/* checks */
+.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px}
+.check{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;transition:transform .25s,box-shadow .25s,border-color .25s}
+.check:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(11,36,71,.1);border-color:var(--teal)}
+.check i{display:block;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--glow),var(--teal));margin-bottom:14px;position:relative}
+.check i::after{content:"";position:absolute;left:11px;top:7px;width:8px;height:14px;border:solid #04223A;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.check strong{display:block;font:700 17px var(--display);margin-bottom:4px}
+.check small{color:var(--muted);font-size:14px;line-height:1.45;display:block}
+
+/* compare */
+.compare{margin-top:40px;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.compare table{width:100%;border-collapse:collapse}
+.compare th{background:var(--navy);color:#CFE0F1;text-align:left;padding:14px 20px;font-size:13px}
+.compare td{padding:15px 20px;border-top:1px solid var(--line)}
+.compare td:last-child{font-weight:600}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:48px;position:relative}
+.step{padding:0 22px 0 0;position:relative}
+.step::before{content:"";position:absolute;left:44px;right:0;top:21px;height:3px;background:repeating-linear-gradient(90deg,var(--teal) 0 8px,transparent 8px 16px);background-size:16px 3px;animation:flow 1.2s linear infinite;opacity:.6}
+.step:last-child::before{display:none}
+.step em{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--navy2);color:#fff;font:800 18px var(--display);font-style:normal;position:relative;z-index:1}
+.step h3{margin:18px 0 8px;font-size:20px}
+.step p{margin:0;color:var(--muted);font-size:15px}
+
+/* enquiry */
+.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:start}
+.dark h2{color:#fff}
+.dark p{color:#A9BDD3}
+.dark a{color:var(--glow)}
+form#enquiryForm{background:#fff;color:var(--ink);border-radius:22px;padding:34px;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+form#enquiryForm .sub{font-size:14px}
+form#enquiryForm .btn{width:100%;justify-content:center;margin-top:20px}
+.err{color:#B3261E;font-size:13px;margin:4px 0 0;min-height:0}
+#formStatus{font-size:14px;margin:12px 0 0;color:#116B47;font-weight:600}
+form#enquiryForm p{color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* faq */
+.faq .wrap{max-width:860px}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font:700 19px var(--display);padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:26px;line-height:1;color:var(--teal);transition:transform .25s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{margin:0 0 18px;color:var(--muted);max-width:68ch}
+
+.cta-band{background:linear-gradient(135deg,var(--navy2),var(--night));color:#fff;text-align:center;position:relative;overflow:hidden}
+.cta-band h2{margin:0 auto;max-width:20ch;color:#fff}
+.cta-band p{color:#A9BDD3;margin:16px auto 30px;max-width:52ch}
+footer{background:var(--night);color:#8FA8C2;padding:40px 0;font-size:14px;border-top:1px solid rgba(255,255,255,.08)}
+footer a{color:var(--glow)}
+footer p{margin:6px 0}
+
+@media (max-width:980px){
+ .hero-grid,.split,.est{grid-template-columns:1fr}
+ .ledger{margin:0;max-width:none}
+ .pipe{grid-template-columns:1fr;gap:0}
+ .link{min-height:44px;justify-content:center}
+ .link::before{flex:none;width:3px;height:44px;background:repeating-linear-gradient(180deg,var(--teal) 0 8px,transparent 8px 16px);background-size:3px 16px;animation:flowv 1.1s linear infinite}
+ .leaks,.rules,.principles{grid-template-columns:1fr}
+ .checks{grid-template-columns:1fr 1fr}
+ .steps{grid-template-columns:1fr 1fr;gap:34px 0}
+ .step::before{display:none}
+ nav.main{display:none}
+ .stats{grid-template-columns:1fr 1fr}
+ section{padding:72px 0}
+}
+@keyframes flowv{to{background-position:0 16px}}
+@media (max-width:560px){
+ .checks,.steps,.two{grid-template-columns:1fr}
+ .hero{padding:56px 0 48px}
+ .cta-row .btn{width:100%;justify-content:center}
+ header.site .btn{padding:9px 14px;font-size:13px}
+ .brand small{display:none}
+ .report td,.report th{padding:12px 12px}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .parcel{opacity:1;offset-distance:60%}
+ .reveal-rows tbody tr{opacity:1;transform:none}
+ .lg-beam{display:none}
+}
 </style>
 </head>
 <body>
-<div class="topbar">Free sample audit on one of your invoices. Fixed-fee full audit. UK, US and Europe.</div>
-<header>
-  <a class="brand" href="https://operantlabs.io">
-    <img src="/assets/logo.png" alt="Operant Labs logo" width="62" height="62">
-    <span><b>OPERANT LABS</b><small>CARRIER INVOICE AUDIT</small></span>
-  </a>
-  <nav><a href="#report">Audit report</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
-  <a class="btn" href="#enquiry">Get a free sample</a>
+<div class="topbar">Free sample audit on one of your invoices. <b>Fixed-fee full audit.</b> UK, US and Europe.</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="https://operantlabs.io"><img src="/assets/logo.png" alt="Operant Labs logo" width="44" height="44"><span><b>OPERANT LABS</b><small>CARRIER INVOICE AUDIT</small></span></a>
+    <nav class="main" aria-label="Main"><a href="#how-it-works">How it works</a><a href="#report">Sample report</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#faq">FAQ</a></nav>
+    <a class="btn primary" href="#enquiry">Get a free sample</a>
+  </div>
 </header>
 
 <main>
-<section class="hero">
-  <div class="hero-grid-bg" aria-hidden="true"></div>
+<section class="hero dark" id="top">
+  <svg class="routes" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><path id="r1" d="M-20 130 C300 90 520 300 1030 380"/><path id="r2" d="M-20 330 C260 330 560 380 1030 385"/><path id="r3" d="M-20 620 C320 650 640 450 1030 390"/><path id="r4" d="M400 -20 C560 160 800 260 1030 372"/><path id="r5" d="M700 780 C760 600 900 470 1030 395"/></defs>
+    <use href="#r1" class="lane"/><use href="#r2" class="lane"/><use href="#r3" class="lane"/><use href="#r4" class="lane"/><use href="#r5" class="lane"/>
+    <g class="nodes"><circle class="node" cx="60" cy="118" r="4"/><circle class="node" cx="60" cy="331" r="4"/><circle class="node" cx="60" cy="628" r="4"/><circle class="node" cx="412" cy="20" r="4"/><circle class="node" cx="703" cy="730" r="4"/>
+    <circle class="ring" cx="60" cy="118" r="14"/><circle class="ring" cx="60" cy="331" r="14" style="animation-delay:1.1s"/><circle class="ring" cx="60" cy="628" r="14" style="animation-delay:2.2s"/></g>
+    <g fill="#5CE1E6">
+      <circle r="4.5"><animateMotion dur="11s" begin="0s" repeatCount="indefinite"><mpath href="#r1"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="11s" repeatCount="indefinite"/></circle>
+      <circle r="4.5"><animateMotion dur="9s" begin="-4s" repeatCount="indefinite"><mpath href="#r2"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="9s" begin="-4s" repeatCount="indefinite"/></circle>
+      <circle r="4.5"><animateMotion dur="12s" begin="-7s" repeatCount="indefinite"><mpath href="#r3"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="12s" begin="-7s" repeatCount="indefinite"/></circle>
+      <circle r="4.5"><animateMotion dur="10s" begin="-2s" repeatCount="indefinite"><mpath href="#r4"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="10s" begin="-2s" repeatCount="indefinite"/></circle>
+      <circle r="4.5"><animateMotion dur="8s" begin="-5s" repeatCount="indefinite"><mpath href="#r5"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="8s" begin="-5s" repeatCount="indefinite"/></circle>
+      <circle r="3.5"><animateMotion dur="13s" begin="-9s" repeatCount="indefinite"><mpath href="#r2"/></animateMotion><animate attributeName="opacity" values="0;.8;.8;0" keyTimes="0;.08;.9;1" dur="13s" begin="-9s" repeatCount="indefinite"/></circle>
+    </g>
+  </svg>
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow">PARCEL SHIPPERS · UK, US AND EUROPE</span>
-      <h1>Only 43% of carrier invoice lines matched the <mark>agreed rate.</mark></h1>
-      <p class="lede">That is from an audit of 444,965 invoice lines across 9 shippers. 11% were billed above the agreed rate. 15% had no agreed rate at all. We check every line, invoice, manifest and tariff, before you pay, not after.</p>
-      <div class="hero-cta">
-        <a class="btn" href="#enquiry">Get a free sample audit</a>
-        <a class="btn dark" href="#report">See a sample audit report</a>
+      <span class="pill"><i></i>Parcel shippers in the UK, US and Europe</span>
+      <h1>Only <em><span data-count="43">43</span>%</em> of carrier invoice lines matched the agreed rate.</h1>
+      <p class="lede">That is from an audit of 444,965 invoice lines across 9 shippers. 11% were billed above the agreed rate. 15% had no agreed rate at all. We check every line against your manifest and tariff before you pay, not after.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="#enquiry">Get a free sample audit</a>
+        <a class="btn line" href="#report">See a sample report</a>
       </div>
-      <p class="hero-note">We audit one of your invoices for free. <b>The full audit is a fixed fee,</b> quoted after you have seen the sample. No price is shown on this page.</p>
-      <div class="proof">
-        <div><b>43%</b><span>of 444,965 lines matched the agreed rate</span></div>
-        <div><b>11%</b><span>billed above the agreed rate</span></div>
-        <div><b>15%</b><span>had no agreed rate at all</span></div>
+      <p class="fine">We audit one of your invoices for free. <b>The full audit is a fixed fee,</b> quoted after you have seen the sample. No price is shown on this page.</p>
+      <div class="stats">
+        <div><b><span data-count="43">43</span>%</b><span>of 444,965 lines matched the agreed rate</span></div>
+        <div><b><span data-count="11">11</span>%</b><span>billed above the agreed rate</span></div>
+        <div><b><span data-count="15">15</span>%</b><span>had no agreed rate at all</span></div>
         <div><b>1 invoice</b><span>audited free, before you decide</span></div>
       </div>
     </div>
     <div class="ledger" role="img" aria-label="Animated example. An audit scans seven synthetic invoice lines. Three are flagged with evidence, one needs review and three pass.">
       <div class="lg-head"><span>Invoice INV-20418</span><span class="lg-state" id="lgState">Synthetic example</span></div>
       <ol class="lg-rows" id="lgRows" aria-hidden="true">
-        <li class="pass" data-ev=""><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
-        <li class="flag" data-ev="Tariff £9.40, billed £11.90"><span class="d">Parcel 24h, 3.4 kg</span><span class="a">£11.90</span><span class="t">Over tariff by £2.50</span></li>
-        <li class="pass" data-ev=""><span class="d">Fuel surcharge 20%</span><span class="a">£1.40</span><span class="t">Matches tariff</span></li>
-        <li class="flag" data-ev="Manifest: not a remote area"><span class="d">Remote area fee</span><span class="a">£3.00</span><span class="t">Not remote on manifest</span></li>
-        <li class="flag" data-ev="Same shipment ref as line 1"><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Duplicate of line 1</span></li>
-        <li class="review" data-ev=""><span class="d">Surcharge code XQ7</span><span class="a">£2.10</span><span class="t">No tariff mapping</span></li>
-        <li class="pass" data-ev=""><span class="d">Parcel 48h, 1.1 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
+        <li class="pass"><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
+        <li class="flag"><span class="d">Parcel 24h, 3.4 kg</span><span class="a">£11.90</span><span class="t">Tariff £9.40, billed £11.90</span></li>
+        <li class="pass"><span class="d">Fuel surcharge 20%</span><span class="a">£1.40</span><span class="t">Matches tariff</span></li>
+        <li class="flag"><span class="d">Remote area fee</span><span class="a">£3.00</span><span class="t">Manifest: not a remote area</span></li>
+        <li class="flag"><span class="d">Parcel 48h, 2.0 kg</span><span class="a">£6.20</span><span class="t">Same shipment ref as line 1</span></li>
+        <li class="review"><span class="d">Surcharge code XQ7</span><span class="a">£2.10</span><span class="t">No tariff mapping</span></li>
+        <li class="pass"><span class="d">Parcel 48h, 1.1 kg</span><span class="a">£6.20</span><span class="t">Matches tariff</span></li>
         <div class="lg-beam" id="lgBeam"></div>
       </ol>
       <div class="lg-foot"><span>Checked <b id="lgChecked">7</b> of 7</span><span>Flagged <b id="lgFlag">3</b></span><span>Review <b id="lgRev">1</b></span><span>Candidate variance <b id="lgAmt">£11.70</b></span></div>
@@ -464,106 +331,120 @@ footer strong{color:#fff}
   </div>
 </section>
 
-<div class="trustbar"><div class="wrap"><span>GBP, USD, EUR and more</span><span>Line by line evidence</span><span>Free sample on one invoice</span><span>You decide before any carrier contact</span></div></div>
+<div class="strip"><div class="wrap"><span>GBP, USD, EUR and more</span><span>Line by line evidence</span><span>Free sample on one invoice</span><span>You decide before any carrier contact</span></div></div>
 
-<section>
+<section id="how-it-works">
   <div class="wrap">
-    <p class="kicker">How it works</p>
-    <h2>Three things, in order. <span class="y">Find it. Prove it. Decide.</span></h2>
-    <p class="sub">Most audit tools give you a total and a claim. This one gives you the line, the evidence, and the rule, so your finance team can check it before anything goes to a carrier.</p>
-    <div class="pillars">
-      <article class="pillar"><span>PILLAR 1</span><h3>Check every line</h3><p>Invoice, manifest and tariff, matched line by line. Not a sample. Not the total only.</p><ul><li>444,965 lines in the research sample</li><li>8 billing checks on every line</li><li>Duplicates, weight, tariff and surcharges</li></ul></article>
-      <article class="pillar"><span>PILLAR 2</span><h3>Show the evidence</h3><p>Each flag lists the source rows and the rule that raised it. Nothing is hidden in a total.</p><ul><li>Source invoice and manifest rows</li><li>The exact rule and the agreed rate</li><li>Clear flag or review status</li></ul></article>
-      <article class="pillar"><span>PILLAR 3</span><h3>You decide</h3><p>You review the exceptions first. You decide what to raise with your carrier. We do not submit disputes for you in the current pilot.</p><ul><li>Human review before any carrier contact</li><li>CSV export of the full audit</li><li>Fixed fee, quoted after the free sample</li></ul></article>
+    <h2>Find it. Prove it. Decide.</h2>
+    <p class="sub">Most audit tools give you a total and a claim. This one gives you the line, the evidence and the rule, so your finance team can check it before anything goes to a carrier.</p>
+    <div class="pipe" role="group" aria-label="How an audit flows from your files to an evidence report">
+      <div class="pipe-col">
+        <div class="chip"><b>Carrier invoice</b><small>Every billed line</small></div>
+        <div class="chip"><b>Shipment manifest</b><small>What you actually shipped</small></div>
+        <div class="chip"><b>Contract tariff</b><small>The rates you agreed</small></div>
+      </div>
+      <div class="link" aria-hidden="true"></div>
+      <div class="engine">
+        <h3>8 billing checks</h3>
+        <p>Deterministic rules, no black box.</p>
+        <ul><li>Duplicates</li><li>Shipment match</li><li>Cancelled</li><li>Weight</li><li>Tariff variance</li><li>Arithmetic</li><li>Missing lines</li><li>Surcharges</li></ul>
+      </div>
+      <div class="link" aria-hidden="true"></div>
+      <div class="pipe-col">
+        <div class="chip out"><b>Evidence report</b><small>Each flag lists its source rows and the rule that raised it</small></div>
+        <div class="chip out"><b>CSV export</b><small>The full audit, line by line</small></div>
+      </div>
+    </div>
+    <div class="principles">
+      <div><h3>Check every line</h3><p>Invoice, manifest and tariff matched line by line. Not a sample. Not the total only.</p></div>
+      <div><h3>Show the evidence</h3><p>Each flag lists the source rows, the exact rule and the agreed rate. Nothing is hidden in a total.</p></div>
+      <div><h3>You decide</h3><p>You review the exceptions first and decide what to raise with your carrier. We do not submit disputes for you in the current pilot.</p></div>
     </div>
   </div>
 </section>
 
-<section id="report" style="background:#f7f7f7">
+<section id="report" class="tint">
   <div class="wrap">
-    <p class="kicker">Sample audit report</p>
     <h2>What you actually get back</h2>
-    <p class="sub">A report your finance team can work from, not a slide with a big number. These rows use the same findings as the research sample: 43% matched, 11% above the agreed rate, 15% with no agreed rate. In the six rows below, 3 are flagged, 2 need review, and 1 passes.</p>
-    <div style="margin-top:28px;overflow-x:auto">
-    <table>
+    <p class="sub">A report your finance team can work from, not a slide with a big number. These rows use the same findings as the research sample: 43% matched, 11% above the agreed rate, 15% with no agreed rate. Of the six rows below, 3 are flagged, 2 need review and 1 passes.</p>
+    <div class="report table-scroll"><table class="reveal-rows" id="reportTable">
       <thead><tr><th>Invoice line</th><th>What we found</th><th>Evidence</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>Line 104,821</td><td>Billed above the agreed rate</td><td>Tariff rate on file, invoice rate higher</td><td>Flag</td></tr>
-        <tr><td>Line 208,414</td><td>Duplicate reference</td><td>Same shipment on the same invoice, twice</td><td>Flag</td></tr>
-        <tr><td>Line 311,902</td><td>No agreed rate found</td><td>No rate in the tariff for this service</td><td>Review</td></tr>
-        <tr><td>Line 402,117</td><td>Weight difference</td><td>Billed weight above manifest weight</td><td>Flag</td></tr>
-        <tr><td>Line 440,508</td><td>Unknown surcharge</td><td>Surcharge code with no tariff mapping</td><td>Review</td></tr>
-        <tr><td>Line 444,102</td><td>Matched the agreed rate</td><td>Invoice, manifest and tariff agree</td><td>Pass</td></tr>
+        <tr><td>Line 104,821</td><td>Billed above the agreed rate</td><td>Tariff rate on file, invoice rate higher</td><td><span class="st flag">Flag</span></td></tr>
+        <tr><td>Line 208,414</td><td>Duplicate reference</td><td>Same shipment on the same invoice, twice</td><td><span class="st flag">Flag</span></td></tr>
+        <tr><td>Line 311,902</td><td>No agreed rate found</td><td>No rate in the tariff for this service</td><td><span class="st review">Review</span></td></tr>
+        <tr><td>Line 402,117</td><td>Weight difference</td><td>Billed weight above manifest weight</td><td><span class="st flag">Flag</span></td></tr>
+        <tr><td>Line 440,508</td><td>Unknown surcharge</td><td>Surcharge code with no tariff mapping</td><td><span class="st review">Review</span></td></tr>
+        <tr><td>Line 444,102</td><td>Matched the agreed rate</td><td>Invoice, manifest and tariff agree</td><td><span class="st pass">Pass</span></td></tr>
       </tbody>
-    </table>
-    </div>
-    <p class="sub" style="margin-top:16px">A flagged line is a potential discrepancy, not proof of an overcharge. Your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p>
-    <div class="hero-cta"><a class="btn" href="#enquiry">Get this report on one of your invoices</a></div>
+    </table></div>
+    <p class="note">A flagged line is a potential discrepancy, not proof of an overcharge. Your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p>
+    <p style="margin-top:26px"><a class="btn navy" href="#enquiry">Get this report on one of your invoices</a></p>
   </div>
 </section>
 
-<section id="leaks">
+<section id="leaks" class="dark">
   <div class="wrap">
-    <p class="kicker">Where the money goes</p>
     <h2>The 3 leaks in almost every carrier invoice</h2>
     <p class="sub">Most teams check the invoice total. The errors are in the lines.</p>
-    <div class="grid3">
-      <article class="card"><p class="big">1</p><h3>Duplicate billing</h3><p>The same shipment, billed twice. We flag duplicate references and duplicate line fingerprints on the same invoice.</p></article>
-      <article class="card"><p class="big">2</p><h3>Wrong surcharges</h3><p>Accessorials that do not match your contract. Fuel, remote area and other surcharges are checked line by line against your tariff.</p></article>
-      <article class="card"><p class="big">3</p><h3>FX markups</h3><p>The right rate, converted at a worse rate. Currency is never silently converted. Charges are compared in the same currency, and a mismatch is reported, not hidden.</p></article>
+    <div class="leaks">
+      <article class="leak"><div class="art dup" aria-hidden="true"><span>SHP-5521 · £6.20</span><span>SHP-5521 · £6.20</span></div><h3>Duplicate billing</h3><p>The same shipment, billed twice. We flag duplicate references and duplicate line fingerprints on the same invoice.</p></article>
+      <article class="leak"><div class="art bars" aria-hidden="true"><i style="--h:50%"></i><i style="--h:68%;--dl:.15s"></i><i class="x" style="--h:92%;--dl:.3s"></i><i style="--h:46%;--dl:.45s"></i><i class="x" style="--h:78%;--dl:.6s"></i></div><h3>Wrong surcharges</h3><p>Accessorials that do not match your contract. Fuel, remote area and other surcharges are checked line by line against your tariff.</p></article>
+      <article class="leak"><div class="art fx" aria-hidden="true"><div>£100<small>agreed rate</small></div><span class="arrow"></span><div class="bad">£100<small>converted worse</small></div></div><h3>FX markups</h3><p>The right rate, converted at a worse rate. Currency is never silently converted. Charges are compared in the same currency, and a mismatch is reported, not hidden.</p></article>
     </div>
-    <div class="surcharge">
-      <h3>Surcharges are where rules go wrong</h3>
-      <p>Dimensional weight, residential, extended area and fuel charges can make up a large share of a parcel bill. They are also the charges most likely to drift away from your contract, so they are checked line by line, not as a total.</p>
-      <p style="margin-top:20px">Fuel is checked against the fuel percentage in your tariff for that service. A remote area charge is only valid when the manifest marks the shipment as a remote area. A surcharge code with no mapping in your tariff is flagged as unrecognised, and shown to you.</p>
+    <div class="rules">
+      <div><h3>Surcharges are where rules go wrong</h3>Dimensional weight, residential, extended area and fuel charges can make up a large share of a parcel bill. They are also the charges most likely to drift away from your contract, so they are checked line by line, not as a total.</div>
+      <div><h3>How each surcharge is checked</h3>Fuel is checked against the fuel percentage in your tariff for that service. A remote area charge is only valid when the manifest marks the shipment as a remote area. A surcharge code with no mapping in your tariff is flagged as unrecognised, and shown to you.</div>
     </div>
   </div>
 </section>
 
-<section id="estimator" style="background:#f7f7f7">
+<section id="estimator" class="tint">
   <div class="wrap">
-    <p class="kicker">Work it out yourself</p>
     <h2>Savings estimator</h2>
     <p class="sub">An illustration, not a promise. Enter your annual parcel spend and your own assumed discrepancy rate. The result is the candidate amount at that rate. Flagged lines still need human review, and recovery is never guaranteed.</p>
-    <div class="estimator">
-      <label for="spend">Annual parcel spend</label>
-      <input id="spend" type="number" min="0" max="10000000" step="1000" value="1000000" inputmode="numeric">
-      <label for="estCur">Currency</label>
-      <select id="estCur"><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select>
-      <label for="rate">Assumed discrepancy rate (%)</label>
-      <input id="rate" type="number" min="0" max="100" step="0.1" value="2" inputmode="decimal">
-      <output id="result" aria-live="polite">20,000 candidate amount at 2%</output>
-      <p class="note">Example: 1,000,000 of spend at a 2% assumed rate equals 20,000 candidate amount, in whichever currency you choose. Change the rate to see your own scenario. This does not use the 43% / 11% / 15% audit figures as a saving rate. Those figures describe how often lines matched the agreed rate, not how much money is recoverable.</p>
-      <button class="btn" id="calc" type="button">Calculate</button>
+    <div class="est">
+      <div class="est-form">
+        <label for="spend">Annual parcel spend</label>
+        <input id="spend" type="number" min="0" max="10000000" step="1000" value="1000000" inputmode="numeric">
+        <label for="estCur">Currency</label>
+        <select id="estCur"><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select>
+        <label for="rate">Assumed discrepancy rate (%)</label>
+        <input id="rate" type="number" min="0" max="100" step="0.1" value="2" inputmode="decimal">
+        <p style="margin:16px 0 0"><button class="btn navy" id="calc" type="button">Calculate</button></p>
+      </div>
+      <div class="est-out">
+        <p>Candidate amount</p>
+        <output id="result" aria-live="polite">20,000</output>
+        <p id="resultNote">at a 2% assumed rate</p>
+        <p style="margin-top:14px;font-size:13px">This does not use the 43% / 11% / 15% audit figures as a saving rate. Those figures describe how often lines matched the agreed rate, not how much money is recoverable.</p>
+      </div>
     </div>
   </div>
 </section>
 
 <section id="checks">
   <div class="wrap">
-    <p class="kicker">The audit itself</p>
-    <h2>What the audit checks: 8 billing checks</h2>
-    <p class="sub">Deterministic rules from the CarrierAudit platform. Every exception shows the source rows and the rule that raised it.</p>
+    <h2>What the audit checks</h2>
+    <p class="sub">Eight billing checks. Deterministic rules from the CarrierAudit platform. Every exception shows the source rows and the rule that raised it.</p>
     <div class="checks">
-      <div class="check"><b>01</b><span><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></span></div>
-      <div class="check"><b>02</b><span><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></span></div>
-      <div class="check"><b>03</b><span><strong>Cancelled shipment</strong><small>A cancelled shipment still has an invoice line.</small></span></div>
-      <div class="check"><b>04</b><span><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></span></div>
-      <div class="check"><b>05</b><span><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></span></div>
-      <div class="check"><b>06</b><span><strong>Invoice arithmetic</strong><small>Charge components do not sum to the line total.</small></span></div>
-      <div class="check"><b>07</b><span><strong>Manifest shipment absent</strong><small>A manifest consignment has no corresponding invoice line.</small></span></div>
-      <div class="check"><b>08</b><span><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></span></div>
+      <div class="check"><i></i><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></div>
+      <div class="check"><i></i><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></div>
+      <div class="check"><i></i><strong>Cancelled shipment</strong><small>A cancelled shipment still has an invoice line.</small></div>
+      <div class="check"><i></i><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></div>
+      <div class="check"><i></i><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></div>
+      <div class="check"><i></i><strong>Invoice arithmetic</strong><small>Charge components do not sum to the line total.</small></div>
+      <div class="check"><i></i><strong>Manifest shipment absent</strong><small>A manifest consignment has no corresponding invoice line.</small></div>
+      <div class="check"><i></i><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></div>
     </div>
   </div>
 </section>
 
-<section id="compare" style="background:#f7f7f7">
+<section id="compare" class="tint">
   <div class="wrap">
-    <p class="kicker">How to judge any audit tool</p>
     <h2>What to ask any audit tool</h2>
     <p class="sub">Audit vendors differ in what they check, how they charge and how much evidence they show. We do not publish other vendors' prices or features here, because those change. Below is what we offer, and what you can test in the free sample.</p>
-    <div style="margin-top:28px;overflow-x:auto">
-    <table>
+    <div class="compare table-scroll"><table>
       <thead><tr><th>What you get</th><th>CarrierAudit by Operant Labs</th></tr></thead>
       <tbody>
         <tr><td>Line by line check, not just invoice totals</td><td>Yes, every invoice line</td></tr>
@@ -573,38 +454,35 @@ footer strong{color:#fff}
         <tr><td>CSV export of the audit</td><td>Yes</td></tr>
         <tr><td>Automatic carrier dispute submission</td><td>No, you review first, then you decide</td></tr>
       </tbody>
-    </table>
-    </div>
-    <p class="sub" style="margin-top:16px">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is parcel shippers in the UK, US and Europe, line level evidence you can check, and a free sample on your own invoice before you pay anything.</p>
+    </table></div>
+    <p class="note">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is parcel shippers in the UK, US and Europe, line level evidence you can check, and a free sample on your own invoice before you pay anything.</p>
   </div>
 </section>
 
 <section id="how">
   <div class="wrap">
-    <p class="kicker">Start here</p>
     <h2>How it works</h2>
     <div class="steps">
-      <article class="step"><span>STEP 1</span><h3>Send one invoice</h3><p>One carrier invoice with its shipment manifest and your contract tariff, as CSV files in the current pilot.</p></article>
-      <article class="step"><span>STEP 2</span><h3>We reconcile</h3><p>Every line is checked against the manifest and tariff, using the 8 checks above.</p></article>
-      <article class="step"><span>STEP 3</span><h3>You get the sample report</h3><p>A report with each flagged line, its evidence and its rule. Nothing hidden in a total.</p></article>
-      <article class="step"><span>STEP 4</span><h3>You decide</h3><p>Review the sample. If it is useful, we quote a fixed fee for the full audit on 90 days or more of invoices. No obligation.</p></article>
+      <article class="step"><em>1</em><h3>Send one invoice</h3><p>One carrier invoice with its shipment manifest and your contract tariff, as CSV files in the current pilot.</p></article>
+      <article class="step"><em>2</em><h3>We reconcile</h3><p>Every line is checked against the manifest and tariff, using the 8 checks above.</p></article>
+      <article class="step"><em>3</em><h3>You get the sample report</h3><p>A report with each flagged line, its evidence and its rule. Nothing hidden in a total.</p></article>
+      <article class="step"><em>4</em><h3>You decide</h3><p>Review the sample. If it is useful, we quote a fixed fee for the full audit on 90 days or more of invoices. No obligation.</p></article>
     </div>
-    <p class="sub" style="margin-top:20px">Current pilot scope: CSV files only, no native carrier API connections yet, and no automatic dispute submission. Currency is confirmed with you at the start of the audit. Charges are never silently converted.</p>
+    <p class="note" style="margin-top:34px">Current pilot scope: CSV files only, no native carrier API connections yet, and no automatic dispute submission. Currency is confirmed with you at the start of the audit. Charges are never silently converted.</p>
   </div>
 </section>
 
-<section id="enquiry" style="background:#0A0A0A;color:#fff">
+<section id="enquiry" class="dark">
   <div class="wrap split">
     <div>
-      <p class="kicker" style="color:#FFC800">Start with a free sample</p>
-      <h2 style="color:#fff">Get your free sample audit</h2>
-      <p style="color:#cfcfcf;max-width:480px">Tell us about your parcel spend and your carriers. We will confirm coverage and currency scope, then audit one of your invoices for free. The full audit is a fixed fee, quoted after you have seen the sample.</p>
-      <p style="color:#cfcfcf">Or email us directly: <a href="mailto:info@operantlabs.io" style="color:#FFC800">info@operantlabs.io</a><br>Phone: +44 7723 346951</p>
-      <p style="color:#cfcfcf;font-size:14px">No card details. No obligation. We reply from info@operantlabs.io. See our <a href="/privacy" style="color:#FFC800">privacy notice</a> for how we use what you send.</p>
-      <p style="color:#cfcfcf;font-size:14px">Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p>
+      <h2>Get your free sample audit</h2>
+      <p class="sub">Tell us about your parcel spend and your carriers. We will confirm coverage and currency scope, then audit one of your invoices for free. The full audit is a fixed fee, quoted after you have seen the sample.</p>
+      <p>Or email us directly: <a href="mailto:info@operantlabs.io">info@operantlabs.io</a><br>Phone: +44 7723 346951</p>
+      <p style="font-size:14px">No card details. No obligation. We reply from info@operantlabs.io. See our <a href="/privacy">privacy notice</a> for how we use what you send.</p>
+      <p style="font-size:14px">Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p>
     </div>
     <form id="enquiryForm" novalidate>
-      <label for="name">Full name</label>
+      <label for="name" style="margin-top:0">Full name</label>
       <input id="name" name="name" autocomplete="name" required>
       <p class="err" id="err-name"></p>
       <label for="workEmail">Work email</label>
@@ -613,52 +491,53 @@ footer strong{color:#fff}
       <label for="company">Company</label>
       <input id="company" name="company" autocomplete="organization" required>
       <p class="err" id="err-company"></p>
-      <label for="country">Country, optional</label>
-      <input id="country" name="country" autocomplete="country-name" maxlength="80">
-      <label for="currency">Invoice currency, optional</label>
-      <select id="currency" name="currency"><option value="">Select</option><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select>
-      <p class="err" id="err-currency"></p>
+      <div class="two">
+        <div><label for="country">Country, optional</label><input id="country" name="country" autocomplete="country-name" maxlength="80"></div>
+        <div><label for="currency">Invoice currency, optional</label><select id="currency" name="currency"><option value="">Select</option><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select><p class="err" id="err-currency"></p></div>
+      </div>
       <label for="annualSpend">Annual parcel spend in that currency, optional</label>
       <input id="annualSpend" name="annualSpend" type="number" min="0" step="1000" inputmode="numeric">
       <p class="err" id="err-annualSpend"></p>
       <label for="message">Which carriers do you ship with, and what should we look at first? Optional</label>
       <textarea id="message" name="message" rows="4" maxlength="2000"></textarea>
       <p class="err" id="err-message"></p>
-      <button class="btn" type="submit" id="submitBtn">Request my free sample</button>
+      <button class="btn primary" type="submit" id="submitBtn">Request my free sample</button>
       <p id="formStatus" aria-live="polite"></p>
-      <p class="sub">Or email us directly: <a href="mailto:info@operantlabs.io">info@operantlabs.io</a></p>
     </form>
   </div>
 </section>
 
 <section id="faq" class="faq">
   <div class="wrap">
-    <p class="kicker">Questions, answered plainly</p>
     <h2>Questions, answered plainly</h2>
+    <div style="margin-top:34px">
     <details><summary>Is a flagged line proof I was overcharged?</summary><p>No. A flag is a potential discrepancy. It shows the evidence and the rule, and your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p></details>
     <details><summary>Which carriers do you cover?</summary><p>The audit runs on your own carrier invoice, shipment and contract tariff CSV files in GBP, USD, EUR and other listed currencies, so it is not tied to one carrier. Confirm your carriers in the enquiry and we will confirm coverage before the audit starts. We do not list carrier names here as confirmed coverage until that is verified.</p></details>
     <details><summary>What files do you need?</summary><p>For the free sample: one carrier invoice, its shipment manifest and your contract tariff, as CSV files in the current pilot. For the full audit we usually ask for 90 days or more.</p></details>
     <details><summary>How much does it cost?</summary><p>The sample on one invoice is free. The full audit is a fixed fee, quoted after the sample and based on your invoice volume and carriers. No price is shown on this page, and the sample carries no obligation.</p></details>
     <details><summary>What happens to my invoice data?</summary><p>Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p></details>
     <details><summary>Do you submit disputes to carriers for me?</summary><p>No, not in the current pilot. You review the exceptions first, then you decide what to raise with your carrier.</p></details>
+    </div>
   </div>
 </section>
 
 <section class="cta-band">
   <div class="wrap">
-    <h2>See what is hiding in one of your invoices before you pay the next one in full.</h2>
+    <h2>See what is hiding in one of your invoices.</h2>
     <p>Send one invoice. Get the exceptions with evidence. Decide from there.</p>
-    <a class="btn" href="#enquiry">Get a free sample audit</a>
+    <a class="btn primary" href="#enquiry">Get a free sample audit</a>
   </div>
 </section>
 </main>
 
 <footer>
-  <p><strong>Operant Labs International Ltd</strong> · Carrier Invoice Audit</p>
-  <p>Contact: <a href="mailto:info@operantlabs.io">info@operantlabs.io</a> · <a href="https://operantlabs.io">operantlabs.io</a> · +44 7723 346951</p>
-  <p>UK Office: Office 1212, 182 to 184 High Street, North Area 1/1, East Ham, London, United Kingdom</p>
-  <p><a href="/privacy">Privacy notice</a> · <a href="/terms">Pilot terms</a></p>
-  <p>The 43%, 11% and 15% figures come from an Operant Labs audit of 444,965 invoice lines across 9 shippers. A flagged line is a potential discrepancy, not proof of an overcharge or a guarantee of recovery.</p>
+  <div class="wrap">
+    <p><strong style="color:#fff">Operant Labs International Ltd</strong> · Carrier Invoice Audit</p>
+    <p>Contact: <a href="mailto:info@operantlabs.io">info@operantlabs.io</a> · <a href="https://operantlabs.io">operantlabs.io</a> · +44 7723 346951</p>
+    <p>UK Office: Office 1212, 182 to 184 High Street, North Area 1/1, East Ham, London, United Kingdom</p>
+    <p><a href="/privacy">Privacy notice</a> · <a href="/terms">Pilot terms</a></p>
+    <p>Figures on this page come from a research sample of 444,965 invoice lines across 9 shippers. A flagged line is a lead for review, not proof of an overcharge, and recovery is never guaranteed.</p>
+  </div>
 </footer>
 
 <script type="module">
@@ -702,8 +581,8 @@ function calc(){
   const spend = Number(document.getElementById('spend').value);
   const rate = Number(document.getElementById('rate').value);
   const out = document.getElementById('result');
-  if (!Number.isFinite(spend) || spend < 0 || !Number.isFinite(rate) || rate < 0 || rate > 100) { out.textContent = 'Enter a spend of 0 or more and a rate between 0 and 100%.'; return; }
-  out.textContent = money(Math.round(spend * rate / 100)) + ' candidate amount at ' + rate + '%';
+  if (!Number.isFinite(spend) || spend < 0 || !Number.isFinite(rate) || rate < 0 || rate > 100) { out.textContent = '-'; document.getElementById('resultNote').textContent = 'Enter a spend of 0 or more and a rate between 0 and 100%.'; return; }
+  out.textContent = money(Math.round(spend * rate / 100)); document.getElementById('resultNote').textContent = 'at a ' + rate + '% assumed rate';
 }
 document.getElementById('calc').addEventListener('click', calc);
 document.getElementById('spend').addEventListener('input', calc);
@@ -731,6 +610,22 @@ form.addEventListener('submit', async (e) => {
     status.textContent = 'Could not send just now, please email info@operantlabs.io directly.';
   }
 });
+
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const routes = document.querySelector('.routes');
+if (reduce && routes && routes.pauseAnimations) routes.pauseAnimations();
+if (!reduce) {
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const end = Number(el.dataset.count); const t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 1600); el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = '0'; setTimeout(() => requestAnimationFrame(step), 250);
+  });
+}
+const reveal = document.querySelector('.reveal-rows');
+if (reveal && 'IntersectionObserver' in window && !reduce) {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { reveal.classList.add('in'); io.disconnect(); } }), { threshold: .25 });
+  io.observe(reveal);
+} else if (reveal) { reveal.classList.add('in'); }
 </script>
 </body>
 </html>

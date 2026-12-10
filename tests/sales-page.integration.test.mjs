@@ -118,5 +118,6 @@ test('legal pages, robots, sitemap, logo and SEO tags are served', async t => {
   assert.equal((await fetch(`${base}/sitemap.xml`)).status, 404);
   assert.equal((await fetch(`${base}/privacy`, { method: 'HEAD' })).status, 200, 'HEAD on public pages');
   assert.equal((await fetch(`${base}/api/enquiries`)).status, 401, 'enquiry list requires a signed-in platform owner');
+  for (const f of ['bricolage.woff2','inter.woff2']) { const r = await fetch(`${base}/assets/${f}`); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.ok((await r.arrayBuffer()).byteLength > 10000); }
   assert.equal((await fetch(`${base}/assets/nope.png`)).status, 404);
 });
