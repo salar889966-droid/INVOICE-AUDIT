@@ -7,7 +7,7 @@ import {
   createCipheriv, createDecipheriv, createHash, randomBytes,
   scryptSync, timingSafeEqual
 } from 'node:crypto';
-import { parseCsv, runAudit, downloadCsv } from './mvp/audit-engine.mjs';
+import { parseCsv, runAudit, downloadCsv, checkColumns, CURRENCIES, WEIGHT_UNITS } from './mvp/audit-engine.mjs';
 import { storeEnquiry, listEnquiries } from './enquiries.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -105,7 +105,8 @@ db.exec(`
     organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
     created_by TEXT NOT NULL REFERENCES users(id),
     invoice_reference TEXT NOT NULL,
-    currency TEXT NOT NULL CHECK(currency = 'EUR'),
+    currency TEXT NOT NULL CHECK(length(currency) = 3),
+    weight_unit TEXT NOT NULL DEFAULT 'kg',
     period_label TEXT NOT NULL,
     line_count INTEGER NOT NULL,
     flagged_count INTEGER NOT NULL,
@@ -139,6 +140,41 @@ db.exec(`
 // Forward-compatible additive migration for previously created pilot databases.
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
 if (!userColumns.includes('is_platform_admin')) db.exec('ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0');
+// Pilot databases created before multi-currency support have CHECK(currency = 'EUR') on audits. SQLite cannot alter a CHECK,
+// so rebuild the table once, keeping every row, and add the weight_unit column.
+const auditsDefinition = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='audits'").get()?.sql || '';
+if (/currency\s*=\s*'EUR'/.test(auditsDefinition)) {
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    db.exec(`CREATE TABLE audits_rebuilt (
+      id TEXT PRIMARY KEY,
+      organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+      created_by TEXT NOT NULL REFERENCES users(id),
+      invoice_reference TEXT NOT NULL,
+      currency TEXT NOT NULL CHECK(length(currency) = 3),
+      weight_unit TEXT NOT NULL DEFAULT 'kg',
+      period_label TEXT NOT NULL,
+      line_count INTEGER NOT NULL,
+      flagged_count INTEGER NOT NULL,
+      billed_total_cents INTEGER NOT NULL,
+      candidate_variance_cents INTEGER NOT NULL,
+      payload_ciphertext TEXT NOT NULL,
+      payload_nonce TEXT NOT NULL,
+      payload_tag TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`);
+    db.exec(`INSERT INTO audits_rebuilt (id,organisation_id,created_by,invoice_reference,currency,weight_unit,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,payload_ciphertext,payload_nonce,payload_tag,created_at,expires_at)
+      SELECT id,organisation_id,created_by,invoice_reference,currency,'kg',period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,payload_ciphertext,payload_nonce,payload_tag,created_at,expires_at FROM audits`);
+    db.exec('DROP TABLE audits');
+    db.exec('ALTER TABLE audits_rebuilt RENAME TO audits');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_audits_org_created ON audits(organisation_id, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_audits_expiry ON audits(expires_at)');
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  finally { db.exec('PRAGMA foreign_keys = ON'); }
+}
 
 const nowIso = () => new Date().toISOString();
 const uuid = () => randomBytes(16).toString('hex');
@@ -294,12 +330,17 @@ function rateLimit(req, key, limit, windowMs) {
 }
 function normalizeNumber(value, decimal = '.', thousands = ',') {
   if (typeof value === 'number') return value;
-  let raw = String(value ?? '').trim().replace(/[€£$\s]/g, '');
+  let raw = String(value ?? '').trim().replace(/[€£$\s]/g, '').replace(/^[A-Za-z]{3}(?=[\d.,-])|(?<=[\d.,])[A-Za-z]{3}$/, '');
   if (!raw) throw new Error('Missing numeric value');
   if (decimal === ',') raw = raw.replaceAll(thousands, '').replace(',', '.');
   else raw = raw.replaceAll(thousands, '');
   const number = Number(raw); if (!Number.isFinite(number)) throw new Error('Invalid numeric field'); return number;
 }
+const NUMERIC_FIELDS = {
+  invoice: /^(billed_weight|chargeable_weight|base_charge|net_amount|amount|fuel_surcharge|remote_surcharge|other_surcharge|total_charge|total_net)(_[a-z]{2,3})?$/,
+  shipment: /^(actual_weight|manifest_weight)(_[a-z]{2,3})?$/,
+  tariff: /^(included_weight|base_rate|extra_(?:kg|lb|weight)_rate|fuel_pct|fuel_percent|remote_fee|tolerance)(_[a-z]{2,3})?$/
+};
 function normalizeRows(rows, kind, decimal, thousands) {
   return rows.map((row, index) => {
     const item = { ...row };
@@ -308,30 +349,19 @@ function normalizeRows(rows, kind, decimal, thousands) {
       item.shipment_id ??= item.consignment_reference ?? item.tracking_number ?? '';
       item.invoice_date ??= item.date ?? '';
       item.service ??= item.service_code ?? '';
-      item.billed_weight_kg ??= item.billed_weight ?? item.chargeable_weight ?? '';
-      item.base_charge_eur ??= item.base_charge ?? item.net_amount ?? item.amount ?? '';
-      item.fuel_surcharge_eur ??= item.fuel_surcharge ?? '0';
-      item.remote_surcharge_eur ??= item.remote_surcharge ?? '0';
-      item.other_surcharge_eur ??= item.other_surcharge ?? '0';
-      item.total_charge_eur ??= item.total_charge ?? item.total_net ?? item.amount ?? '';
-      for (const field of ['billed_weight_kg','base_charge_eur','fuel_surcharge_eur','remote_surcharge_eur','other_surcharge_eur','total_charge_eur']) if (item[field] !== '') item[field] = normalizeNumber(item[field],decimal,thousands);
     } else if (kind === 'shipment') {
       item.shipment_id ??= item.consignment_reference ?? item.tracking_number ?? '';
       item.shipped_date ??= item.ship_date ?? item.date ?? '';
-      item.actual_weight_kg ??= item.manifest_weight ?? item.actual_weight ?? '';
       item.service ??= item.service_code ?? '';
       item.remote_area ??= item.remote ?? 'false';
       item.cancelled ??= 'false';
-      if (item.actual_weight_kg !== '') item.actual_weight_kg = normalizeNumber(item.actual_weight_kg,decimal,thousands);
     } else {
       item.service ??= item.service_code ?? '';
-      item.included_weight_kg ??= item.included_weight ?? '0';
-      item.base_rate_eur ??= item.base_rate ?? '0';
-      item.extra_kg_rate_eur ??= item.extra_kg_rate ?? '0';
-      item.fuel_pct ??= item.fuel_percent ?? '0';
-      item.remote_fee_eur ??= item.remote_fee ?? '0';
-      item.tolerance_eur ??= item.tolerance ?? '0.20';
-      for (const field of ['included_weight_kg','base_rate_eur','extra_kg_rate_eur','fuel_pct','remote_fee_eur','tolerance_eur']) item[field] = normalizeNumber(item[field],decimal,thousands);
+    }
+    for (const field of Object.keys(item)) {
+      if (!NUMERIC_FIELDS[kind].test(field) || item[field] === '') continue;
+      try { item[field] = normalizeNumber(item[field], decimal, thousands); }
+      catch { const err = new Error(`Row ${index + 2} of the ${kind} file has an invalid number in "${field}": ${String(item[field]).slice(0, 40)}`); err.status = 422; throw err; }
     }
     item._source_row = index + 2;
     return item;
@@ -421,7 +451,7 @@ async function handle(req, res) {
     });
     return res.end(body);
   }
-  if (method === 'GET' && url.pathname === '/api/config') return json(res,200,{service:'CarrierAudit',workspaceMode:'invite-only',calculationCurrency:'EUR',supportedImports:['CSV'],maxUploadBytes:MAX_BODY_BYTES,auditRetentionDays:RETENTION_DAYS,features:['organisation-workspaces','role-based-access','persistent-audits','encrypted-audit-payloads','audit-log','single-use-team-invites','csv-export'],notices:['Potential discrepancies require human review','No native carrier APIs are connected','XLSX and PDF imports are not yet enabled']});
+  if (method === 'GET' && url.pathname === '/api/config') return json(res,200,{service:'CarrierAudit',workspaceMode:'invite-only',calculationCurrency:'EUR',supportedCurrencies:Object.keys(CURRENCIES),supportedWeightUnits:WEIGHT_UNITS,supportedImports:['CSV'],maxUploadBytes:MAX_BODY_BYTES,auditRetentionDays:RETENTION_DAYS,features:['organisation-workspaces','role-based-access','persistent-audits','encrypted-audit-payloads','audit-log','single-use-team-invites','csv-export'],notices:['Potential discrepancies require human review','No native carrier APIs are connected','XLSX and PDF imports are not yet enabled']});
   if (method === 'GET' && url.pathname === '/api/demo') {
     const invoices = csvRows(`invoice_number,invoice_date,shipment_id,service,billed_weight_kg,base_charge_eur,fuel_surcharge_eur,remote_surcharge_eur,other_surcharge_eur,total_charge_eur\nDEMO-1,2026-11-01,SHP-1,STANDARD,1.20,6.00,1.20,0,0,7.20\nDEMO-1,2026-11-01,SHP-2,STANDARD,4.20,8.50,1.70,0,0,10.20\nDEMO-1,2026-11-01,SHP-3,EXPRESS,3.00,12.30,2.21,4.50,0,19.01`);
     const shipments = csvRows(`shipment_id,service,actual_weight_kg,remote_area,cancelled\nSHP-1,STANDARD,1.20,false,false\nSHP-2,STANDARD,3.40,false,false\nSHP-3,EXPRESS,2.10,true,false`);
@@ -545,7 +575,7 @@ async function handle(req, res) {
     }
     if (method === 'GET' && url.pathname === '/api/audits') {
       const rows=db.prepare(`SELECT id,invoice_reference,currency,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,created_at,expires_at FROM audits WHERE organisation_id=? ORDER BY created_at DESC LIMIT 100`).all(session.orgId);
-      return json(res,200,{audits:rows.map(x=>({...x,billed_total_eur:x.billed_total_cents/100,candidate_variance_eur:x.candidate_variance_cents/100}))});
+      return json(res,200,{audits:rows.map(x=>({...x,billed_total:x.billed_total_cents/100,candidate_variance:x.candidate_variance_cents/100,billed_total_eur:x.billed_total_cents/100,candidate_variance_eur:x.candidate_variance_cents/100}))});
     }
     if (method === 'POST' && url.pathname === '/api/audits') {
       requireRole(session,['owner','admin','member']);
@@ -555,20 +585,25 @@ async function handle(req, res) {
       const decimal=body.decimalSeparator===','?',':'.';
       const thousands=body.thousandsSeparator || (decimal===','?'.':',');
       const currency=String(body.currency || 'EUR').toUpperCase();
-      if (currency !== 'EUR') return json(res,422,{error:'EUR is the only fully implemented calculation currency. Other currencies will be enabled after currency-specific reconciliation tests.'});
+      if (!Object.hasOwn(CURRENCIES,currency)) return json(res,422,{error:`Unsupported currency. Supported currencies: ${Object.keys(CURRENCIES).join(', ')}. Amounts are never converted between currencies.`});
+      const weightUnit=String(body.weightUnit || 'kg').toLowerCase();
+      if (!WEIGHT_UNITS.includes(weightUnit)) return json(res,422,{error:'Weight unit must be kg or lb.'});
       const invoices=normalizeRows(csvRows(body.invoiceCsv),'invoice',decimal,thousands);
       const shipments=normalizeRows(csvRows(body.shipmentCsv),'shipment',decimal,thousands);
       const tariffs=normalizeRows(csvRows(body.tariffCsv),'tariff',decimal,thousands);
-      const result=runAudit({invoices,shipments,tariffs});
+      const columnIssues=checkColumns({invoices,shipments,tariffs},currency,weightUnit);
+      const columnErrors=columnIssues.filter(i=>i.level==='error');
+      if (columnErrors.length) return json(res,422,{error:columnErrors.map(i=>i.message).join(' ')});
+      const result=runAudit({invoices,shipments,tariffs,currency,weightUnit});
       if (!result.rows.length) return json(res,422,{error:'No invoice records were produced from the uploaded file'});
       const id=uuid(), createdAt=nowIso(), expiresAt=new Date(Date.now()+RETENTION_DAYS*86400_000).toISOString();
       const invoiceReference=String(body.invoiceReference || invoices[0]?.invoice_number || `Audit ${createdAt.slice(0,10)}`).slice(0,120);
       const period=String(body.periodLabel || invoices[0]?.invoice_date || '').slice(0,50);
       const payload=encryptJson({rows:result.rows,sourceFiles:{invoiceCsv:body.invoiceCsv,shipmentCsv:body.shipmentCsv,tariffCsv:body.tariffCsv},summary:result.summary});
-      db.prepare(`INSERT INTO audits(id,organisation_id,created_by,invoice_reference,currency,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,payload_ciphertext,payload_nonce,payload_tag,created_at,expires_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,session.orgId,session.userId,invoiceReference,currency,period,result.summary.invoiceLines,result.summary.flaggedLines,toCents(result.summary.totalBilled),toCents(result.summary.potentialVariance),payload.ciphertext,payload.nonce,payload.tag,createdAt,expiresAt);
+      db.prepare(`INSERT INTO audits(id,organisation_id,created_by,invoice_reference,currency,weight_unit,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,payload_ciphertext,payload_nonce,payload_tag,created_at,expires_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,session.orgId,session.userId,invoiceReference,currency,weightUnit,period,result.summary.invoiceLines,result.summary.flaggedLines,toCents(result.summary.totalBilled),toCents(result.summary.potentialVariance),payload.ciphertext,payload.nonce,payload.tag,createdAt,expiresAt);
       logEvent(session.orgId,session.userId,'audit_created','audit',id,{lineCount:result.summary.invoiceLines,flaggedCount:result.summary.flaggedLines});
-      return json(res,201,{id,invoiceReference,currency,summary:auditSummary(result),createdAt,expiresAt,notice:'Potential discrepancies require human review. Uploaded source files and result data are encrypted in persistent storage.'});
+      return json(res,201,{id,invoiceReference,currency,weightUnit,warnings:columnIssues.filter(i=>i.level==='warning').map(i=>i.message),summary:auditSummary(result),createdAt,expiresAt,notice:'Potential discrepancies require human review. Uploaded source files and result data are encrypted in persistent storage.'});
     }
     const auditMatch=url.pathname.match(/^\/api\/audits\/([a-f0-9]+)$/);
     const exportMatch=url.pathname.match(/^\/api\/audits\/([a-f0-9]+)\/export\.csv$/);
@@ -578,12 +613,12 @@ async function handle(req, res) {
       if (!audit) return json(res,404,{error:'Audit not found'});
       if (method==='DELETE') { db.prepare('DELETE FROM audits WHERE id=? AND organisation_id=?').run(audit.id,session.orgId); logEvent(session.orgId,session.userId,'audit_deleted','audit',audit.id); return json(res,200,{ok:true}); }
       const payload=decryptJson(audit);
-      return json(res,200,{id:audit.id,invoiceReference:audit.invoice_reference,currency:audit.currency,periodLabel:audit.period_label,summary:payload.summary,rows:payload.rows,createdAt:audit.created_at,expiresAt:audit.expires_at});
+      return json(res,200,{id:audit.id,invoiceReference:audit.invoice_reference,currency:audit.currency,weightUnit:audit.weight_unit||'kg',periodLabel:audit.period_label,summary:payload.summary,rows:payload.rows,createdAt:audit.created_at,expiresAt:audit.expires_at});
     }
     if (method==='GET' && exportMatch) {
       const audit=db.prepare('SELECT * FROM audits WHERE id=? AND organisation_id=?').get(exportMatch[1],session.orgId);
       if (!audit) return json(res,404,{error:'Audit not found'});
-      const payload=decryptJson(audit); const csv=downloadCsv(payload.rows);
+      const payload=decryptJson(audit); const csv=downloadCsv(payload.rows,{currency:audit.currency,weightUnit:audit.weight_unit||'kg'});
       res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="carrier-audit-${audit.id}.csv"`,'cache-control':'no-store','x-content-type-options':'nosniff'});
       return res.end(csv);
     }
