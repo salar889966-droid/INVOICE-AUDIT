@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
+export const ENQUIRY_CURRENCIES = ['GBP', 'USD', 'EUR', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function validateEnquiry(input = {}) {
@@ -17,6 +18,10 @@ export function validateEnquiry(input = {}) {
   const company = String(input.company ?? '').trim();
   const annualSpend = input.annualSpend === '' || input.annualSpend == null ? null : Number(input.annualSpend);
   const message = String(input.message ?? '').trim();
+  const country = String(input.country ?? '').trim().slice(0, 80);
+  const currencyRaw = String(input.currency ?? '').trim().toUpperCase();
+  const currency = currencyRaw === '' ? null : currencyRaw;
+  if (currency !== null && !ENQUIRY_CURRENCIES.includes(currency)) errors.currency = 'Choose one of the listed currencies.';
 
   if (name.length < 2) errors.name = 'Please give your full name.';
   if (!EMAIL_RE.test(workEmail)) errors.workEmail = 'Please give a valid work email address.';
@@ -25,7 +30,7 @@ export function validateEnquiry(input = {}) {
     errors.annualSpend = 'Annual parcel spend must be a number of 0 or more, or left blank.';
   }
   if (message.length > 2000) errors.message = 'Please keep your message under 2,000 characters.';
-  return { ok: Object.keys(errors).length === 0, errors, value: { name, workEmail, company, annualSpend, message } };
+  return { ok: Object.keys(errors).length === 0, errors, value: { name, workEmail, company, annualSpend, message, country, currency } };
 }
 
 export async function storeEnquiry(input = {}, { dataDir } = {}) {
@@ -61,7 +66,8 @@ export async function listEnquiries({ dataDir, limit = 200 } = {}) {
       rows.push({
         id: String(r.id ?? ''), createdAt: String(r.createdAt ?? ''), name: String(r.name ?? ''),
         workEmail: String(r.workEmail ?? ''), company: String(r.company ?? ''),
-        annualSpend: r.annualSpend ?? null, message: String(r.message ?? '')
+        annualSpend: r.annualSpend ?? null, message: String(r.message ?? ''),
+        country: String(r.country ?? ''), currency: r.currency ? String(r.currency) : null
       });
     } catch { /* ignore a corrupt line */ }
   }

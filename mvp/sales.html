@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Courier Invoice Audit for UK Parcel Shippers | Operant Labs</title>
-<meta name="description" content="Line by line courier invoice audit for UK parcel shippers spending £250k to £3m a year. Evidence for every flag. Free 30 day historical audit.">
+<title>Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs</title>
+<meta name="description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit.">
 <meta name="robots" content="{{ROBOTS}}">
 <link rel="canonical" href="{{APP_URL}}/sales">
 <link rel="icon" href="/assets/logo.png" type="image/png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Operant Labs">
-<meta property="og:title" content="Courier Invoice Audit for UK Parcel Shippers | Operant Labs">
-<meta property="og:description" content="Line by line courier invoice audit for UK parcel shippers spending £250k to £3m a year. Evidence for every flag. Free 30 day historical audit.">
+<meta property="og:title" content="Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs">
+<meta property="og:description" content="Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit.">
 <meta property="og:url" content="{{APP_URL}}/sales">
 <meta property="og:image" content="{{APP_URL}}/assets/logo.png">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"Organization","@id":"https://operantlabs.io/#org","name":"Operant Labs International Ltd","url":"https://operantlabs.io","logo":"{{APP_URL}}/assets/logo.png","email":"info@operantlabs.io","telephone":"+44 7723 346951","address":{"@type":"PostalAddress","streetAddress":"Office 1212, 182 to 184 High Street, North Area 1/1","addressLocality":"East Ham, London","addressCountry":"GB"}},
-{"@type":"WebPage","@id":"{{APP_URL}}/sales#page","url":"{{APP_URL}}/sales","name":"Courier Invoice Audit for UK Parcel Shippers | Operant Labs","inLanguage":"en-GB","isPartOf":{"@id":"https://operantlabs.io/#org"}},
-{"@type":"Service","name":"Carrier invoice audit","serviceType":"Courier invoice audit for parcel shippers","provider":{"@id":"https://operantlabs.io/#org"},"areaServed":"GB","description":"Line by line courier invoice audit for UK parcel shippers spending £250k to £3m a year. Evidence for every flag. Free 30 day historical audit."}
+{"@type":"WebPage","@id":"{{APP_URL}}/sales#page","url":"{{APP_URL}}/sales","name":"Carrier Invoice Audit for Parcel Shippers in the UK, US and Europe | Operant Labs","inLanguage":"en-GB","isPartOf":{"@id":"https://operantlabs.io/#org"}},
+{"@type":"Service","name":"Carrier invoice audit","serviceType":"Courier invoice audit for parcel shippers","provider":{"@id":"https://operantlabs.io/#org"},"areaServed":["GB","US","DE","FR","NL","IE","ES","IT"],"description":"Line by line carrier invoice audit for parcel shippers in the UK, US and Europe. Evidence for every flag. Works in GBP, USD, EUR and more. Free 30 day historical audit."}
 ]}
 </script>
 <style>
@@ -394,7 +394,7 @@ footer strong{color:#fff}
 </style>
 </head>
 <body>
-<div class="topbar">FREE 30 DAY HISTORICAL AUDIT <b>·</b> UK PARCEL SHIPPERS <b>·</b> NO COMMITMENT</div>
+<div class="topbar">FREE 30 DAY HISTORICAL AUDIT <b>·</b> UK, US AND EUROPE <b>·</b> NO COMMITMENT</div>
 <header>
   <a class="brand" href="https://operantlabs.io">
     <img src="/assets/logo.png" alt="Operant Labs logo" width="62" height="62">
@@ -414,7 +414,7 @@ footer strong{color:#fff}
   <div class="hero-shade" aria-hidden="true"></div>
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow">UK PARCEL SHIPPERS · £250K TO £3M PARCEL SPEND</span>
+      <span class="eyebrow">PARCEL SHIPPERS · UK, US AND EUROPE</span>
       <h1>Only 43% of carrier invoice lines matched the <mark>agreed rate.</mark></h1>
       <p class="lede">That is from an audit of 444,965 invoice lines across 9 shippers. 11% were billed above the agreed rate. 15% had no agreed rate at all. We check every line, invoice, manifest and tariff, before you pay, not after.</p>
       <div class="hero-cta">
@@ -446,7 +446,7 @@ footer strong{color:#fff}
   </div>
 </section>
 
-<div class="trustbar"><div class="wrap"><span>UK parcel first</span><span>Line by line evidence</span><span>Free 30 day audit</span><span>You decide before any carrier contact</span></div></div>
+<div class="trustbar"><div class="wrap"><span>GBP, USD, EUR and more</span><span>Line by line evidence</span><span>Free 30 day audit</span><span>You decide before any carrier contact</span></div></div>
 
 <section>
   <div class="wrap">
@@ -508,12 +508,14 @@ footer strong{color:#fff}
     <h2>Savings estimator</h2>
     <p class="sub">An illustration, not a promise. Enter your annual parcel spend and your own assumed discrepancy rate. The result is the candidate amount at that rate. Flagged lines still need human review, and recovery is never guaranteed.</p>
     <div class="estimator">
-      <label for="spend">Annual parcel spend (£)</label>
+      <label for="spend">Annual parcel spend</label>
       <input id="spend" type="number" min="0" max="10000000" step="1000" value="1000000" inputmode="numeric">
+      <label for="estCur">Currency</label>
+      <select id="estCur"><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select>
       <label for="rate">Assumed discrepancy rate (%)</label>
       <input id="rate" type="number" min="0" max="100" step="0.1" value="2" inputmode="decimal">
-      <output id="result" aria-live="polite">£20,000 candidate amount at 2%</output>
-      <p class="note">Example: £1,000,000 spend at a 2% assumed rate equals £20,000 candidate amount. Change the rate to see your own scenario. This does not use the 43% / 11% / 15% audit figures as a saving rate. Those figures describe how often lines matched the agreed rate, not how much money is recoverable.</p>
+      <output id="result" aria-live="polite">20,000 candidate amount at 2%</output>
+      <p class="note">Example: 1,000,000 of spend at a 2% assumed rate equals 20,000 candidate amount, in whichever currency you choose. Change the rate to see your own scenario. This does not use the 43% / 11% / 15% audit figures as a saving rate. Those figures describe how often lines matched the agreed rate, not how much money is recoverable.</p>
       <button class="btn" id="calc" type="button">Calculate</button>
     </div>
   </div>
@@ -555,7 +557,7 @@ footer strong{color:#fff}
       </tbody>
     </table>
     </div>
-    <p class="sub" style="margin-top:16px">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is UK parcel first, line level evidence you can check, and a free 30 day audit on your own files before you pay anything.</p>
+    <p class="sub" style="margin-top:16px">Ask any vendor, including us, for a line level sample on your own invoices before you commit. That is the honest comparison. Our focus is parcel shippers in the UK, US and Europe, line level evidence you can check, and a free 30 day audit on your own files before you pay anything.</p>
   </div>
 </section>
 
@@ -593,7 +595,12 @@ footer strong{color:#fff}
       <label for="company">Company</label>
       <input id="company" name="company" autocomplete="organization" required>
       <p class="err" id="err-company"></p>
-      <label for="annualSpend">Annual parcel spend (£), optional</label>
+      <label for="country">Country, optional</label>
+      <input id="country" name="country" autocomplete="country-name" maxlength="80">
+      <label for="currency">Invoice currency, optional</label>
+      <select id="currency" name="currency"><option value="">Select</option><option>GBP</option><option>USD</option><option>EUR</option><option>CHF</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option></select>
+      <p class="err" id="err-currency"></p>
+      <label for="annualSpend">Annual parcel spend in that currency, optional</label>
       <input id="annualSpend" name="annualSpend" type="number" min="0" step="1000" inputmode="numeric">
       <p class="err" id="err-annualSpend"></p>
       <label for="message">Which carriers do you ship with, and what should we look at first? Optional</label>
@@ -611,7 +618,7 @@ footer strong{color:#fff}
     <p class="kicker">Questions, answered plainly</p>
     <h2>Questions, answered plainly</h2>
     <details><summary>Is a flagged line proof I was overcharged?</summary><p>No. A flag is a potential discrepancy. It shows the evidence and the rule, and your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p></details>
-    <details><summary>Which carriers do you cover?</summary><p>Major UK parcel carriers. Confirm your carriers in the enquiry and we will confirm coverage before the audit starts. We do not list carrier names here as confirmed coverage until that is verified.</p></details>
+    <details><summary>Which carriers do you cover?</summary><p>The audit runs on your own carrier invoice, shipment and contract tariff CSV files in GBP, USD, EUR and other listed currencies, so it is not tied to one carrier. Confirm your carriers in the enquiry and we will confirm coverage before the audit starts. We do not list carrier names here as confirmed coverage until that is verified.</p></details>
     <details><summary>What files do you need?</summary><p>For the free audit: 30 days of carrier invoices, a shipment manifest and your contract tariff, as CSV files in the current pilot.</p></details>
     <details><summary>How much does it cost?</summary><p>Pricing is agreed after your free audit, based on what the audit finds and the volume involved. No price is quoted on this page, and the free audit carries no obligation.</p></details>
     <details><summary>What happens to my invoice data?</summary><p>Your files are used only for your audit, in the invite only pilot workspace. Do not upload confidential invoices to the public synthetic demo.</p></details>
@@ -649,17 +656,18 @@ function showCaption(i){
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   setInterval(() => showCaption((slideIndex + 1) % captions.length), 6000);
 }
-const gbp = n => new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:0}).format(n);
+const money = n => new Intl.NumberFormat('en-GB',{style:'currency',currency:document.getElementById('estCur').value,maximumFractionDigits:0}).format(n);
 function calc(){
   const spend = Number(document.getElementById('spend').value);
   const rate = Number(document.getElementById('rate').value);
   const out = document.getElementById('result');
-  if (!Number.isFinite(spend) || spend < 0 || !Number.isFinite(rate) || rate < 0 || rate > 100) { out.textContent = 'Enter a spend of £0 or more and a rate between 0 and 100%.'; return; }
-  out.textContent = gbp(Math.round(spend * rate / 100)) + ' candidate amount at ' + rate + '%';
+  if (!Number.isFinite(spend) || spend < 0 || !Number.isFinite(rate) || rate < 0 || rate > 100) { out.textContent = 'Enter a spend of 0 or more and a rate between 0 and 100%.'; return; }
+  out.textContent = money(Math.round(spend * rate / 100)) + ' candidate amount at ' + rate + '%';
 }
 document.getElementById('calc').addEventListener('click', calc);
 document.getElementById('spend').addEventListener('input', calc);
 document.getElementById('rate').addEventListener('input', calc);
+document.getElementById('estCur').addEventListener('change', calc);
 calc();
 const form = document.getElementById('enquiryForm');
 form.addEventListener('submit', async (e) => {
@@ -667,7 +675,7 @@ form.addEventListener('submit', async (e) => {
   const status = document.getElementById('formStatus');
   document.querySelectorAll('.err').forEach(el => el.textContent = '');
   status.textContent = '';
-  const data = { name: form.name.value, workEmail: form.workEmail.value, company: form.company.value, annualSpend: form.annualSpend.value, message: form.message.value };
+  const data = { name: form.name.value, workEmail: form.workEmail.value, company: form.company.value, annualSpend: form.annualSpend.value, country: form.country.value, currency: form.currency.value, message: form.message.value };
   try {
     const res = await fetch('/api/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
     const body = await res.json().catch(() => ({}));
