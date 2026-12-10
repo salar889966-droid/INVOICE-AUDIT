@@ -3,7 +3,7 @@
 // Storage is a JSONL file (one JSON object per line). No email is sent
 // from here; enquiries are stored for the Operant Labs team to follow up
 // at info@operantlabs.io. No personal data is sent anywhere else.
-import { appendFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -45,4 +45,25 @@ export async function storeEnquiry(input = {}, { dataDir } = {}) {
   };
   await appendFile(join(dir, 'enquiries.jsonl'), JSON.stringify(record) + '\n', 'utf8');
   return { id: record.id, createdAt: record.createdAt };
+}
+
+// Newest first. Skips blank or corrupt lines rather than failing the whole list.
+export async function listEnquiries({ dataDir, limit = 200 } = {}) {
+  const dir = dataDir ?? process.env.DATA_DIR ?? join(dirname(fileURLToPath(import.meta.url)), 'data');
+  let text = '';
+  try { text = await readFile(join(dir, 'enquiries.jsonl'), 'utf8'); }
+  catch (err) { if (err.code === 'ENOENT') return []; throw err; }
+  const rows = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const r = JSON.parse(line);
+      rows.push({
+        id: String(r.id ?? ''), createdAt: String(r.createdAt ?? ''), name: String(r.name ?? ''),
+        workEmail: String(r.workEmail ?? ''), company: String(r.company ?? ''),
+        annualSpend: r.annualSpend ?? null, message: String(r.message ?? '')
+      });
+    } catch { /* ignore a corrupt line */ }
+  }
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(1000, Number(limit) || 200)));
 }

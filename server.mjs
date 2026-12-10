@@ -8,7 +8,7 @@ import {
   scryptSync, timingSafeEqual
 } from 'node:crypto';
 import { parseCsv, runAudit, downloadCsv } from './mvp/audit-engine.mjs';
-import { storeEnquiry } from './enquiries.mjs';
+import { storeEnquiry, listEnquiries } from './enquiries.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -637,6 +637,10 @@ async function handle(req, res) {
       db.prepare('UPDATE invitations SET revoked_at=? WHERE id=?').run(nowIso(),invite.id);
       logEvent(session.orgId,session.userId,'invitation_revoked','invitation',invite.id);
       return json(res,200,{ok:true});
+    }
+    if (method==='GET' && url.pathname==='/api/enquiries') {
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can view sales enquiries'});
+      return json(res,200,{enquiries:await listEnquiries({dataDir:process.env.DATA_DIR,limit:Number(url.searchParams.get('limit')||200)})});
     }
     if (method==='GET' && url.pathname==='/api/team') {
       const members=db.prepare(`SELECT u.id,u.email,m.role,m.created_at FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.organisation_id=? ORDER BY m.created_at`).all(session.orgId);

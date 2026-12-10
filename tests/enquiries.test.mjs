@@ -30,3 +30,25 @@ test('enquiry storage: stores one valid enquiry as JSONL in a temp dir', async (
     assert.equal(rec.followUpEmail, 'info@operantlabs.io');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+
+import { listEnquiries as _list } from '../enquiries.mjs';
+import { mkdtemp as _mk, writeFile as _wf, rm as _rm } from 'node:fs/promises';
+import { tmpdir as _tmp } from 'node:os';
+import { join as _join } from 'node:path';
+import _test from 'node:test';
+import _assert from 'node:assert/strict';
+
+_test('listEnquiries returns newest first and skips corrupt lines', async () => {
+  const dir = await _mk(_join(_tmp(), 'enq-list-'));
+  try {
+    _assert.deepEqual(await _list({ dataDir: dir }), []);
+    await _wf(_join(dir, 'enquiries.jsonl'),
+      JSON.stringify({ id: 'a', createdAt: '2026-12-01T10:00:00Z', name: 'Old', workEmail: 'o@x.co', company: 'X' }) + '\n' +
+      'not json\n\n' +
+      JSON.stringify({ id: 'b', createdAt: '2026-12-02T10:00:00Z', name: 'New', workEmail: 'n@x.co', company: 'Y', annualSpend: 300000 }) + '\n');
+    const rows = await _list({ dataDir: dir });
+    _assert.deepEqual(rows.map(r => r.id), ['b', 'a']);
+    _assert.equal(rows[0].annualSpend, 300000);
+  } finally { await _rm(dir, { recursive: true, force: true }); }
+});
