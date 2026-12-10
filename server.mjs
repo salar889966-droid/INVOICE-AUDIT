@@ -1,117 +1,647 @@
 import http from 'node:http';
-import {readFile,stat} from 'node:fs/promises';
-import {extname,join,normalize,sep} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {parseCsv,runAudit,downloadCsv} from './mvp/audit-engine.mjs';
-import {storeEnquiry} from './enquiries.mjs';
+import { readFile, mkdir, open, chmod } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createCipheriv, createDecipheriv, createHash, randomBytes,
+  scryptSync, timingSafeEqual
+} from 'node:crypto';
+import { parseCsv, runAudit, downloadCsv } from './mvp/audit-engine.mjs';
+import { storeEnquiry } from './enquiries.mjs';
 
-const root=fileURLToPath(new URL('.',import.meta.url));
-const port=Number(process.env.PORT||3000);
-const maxBytes=Math.max(1,Number(process.env.MAX_UPLOAD_MB||20))*1024*1024;
-const demoMode=process.env.DEMO_MODE!=='false';
-const token=process.env.DEMO_ACCESS_TOKEN||'';
-const auditStore=new Map();
-const countries=['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','CH','GB'];
-const currencies=['EUR','GBP','CHF','PLN','SEK','DKK','NOK','CZK','HUF','RON','BGN'];
-const send=(res,status,payload,headers={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers});res.end(JSON.stringify(payload));};
-const parseRows=text=>parseCsv(String(text).replace(/^\uFEFF/,''));
-function number(value,decimal='.',thousands=','){
- if(typeof value==='number')return value;
- let s=String(value??'').trim().replace(/[^\d,.+\-]/g,'');
- if(!s)throw new Error('Missing numeric value');
- s=decimal===','?s.replaceAll(thousands,'').replace(',','.'):s.replaceAll(thousands,'');
- const n=Number(s);if(!Number.isFinite(n))throw new Error('Invalid numeric value');return n;
-}
-function mapRows(rows,kind,decimal,thousands){
- return rows.map((row,index)=>{
-  const x={...row};
-  if(kind==='invoice'){
-   x.invoice_number??=x.invoice_reference??x.invoice_id??'';
-   x.shipment_id??=x.consignment_reference??x.tracking_number??'';
-   x.invoice_date??=x.date??'';
-   x.service??=x.service_code??'';
-   x.billed_weight_kg??=x.billed_weight??x.chargeable_weight??'';
-   x.base_charge_eur??=x.base_charge??x.net_amount??x.amount??'';
-   x.fuel_surcharge_eur??=x.fuel_surcharge??'0';
-   x.remote_surcharge_eur??=x.remote_surcharge??'0';
-   x.other_surcharge_eur??=x.other_surcharge??'0';
-   x.total_charge_eur??=x.total_charge??x.total_net??x.amount??'';
-   for(const f of ['billed_weight_kg','base_charge_eur','fuel_surcharge_eur','remote_surcharge_eur','other_surcharge_eur','total_charge_eur'])if(x[f]!=='')x[f]=number(x[f],decimal,thousands);
-  }else if(kind==='shipment'){
-   x.shipment_id??=x.consignment_reference??x.tracking_number??'';
-   x.shipped_date??=x.ship_date??x.date??'';
-   x.actual_weight_kg??=x.manifest_weight??x.actual_weight??'';
-   x.service??=x.service_code??'';
-   x.remote_area??=x.remote??'false';
-   x.cancelled??='false';
-   if(x.actual_weight_kg!=='')x.actual_weight_kg=number(x.actual_weight_kg,decimal,thousands);
-  }else{
-   x.service??=x.service_code??'';
-   x.included_weight_kg??=x.included_weight??'0';
-   x.base_rate_eur??=x.base_rate??'0';
-   x.extra_kg_rate_eur??=x.extra_kg_rate??'0';
-   x.fuel_pct??=x.fuel_percent??'0';
-   x.remote_fee_eur??=x.remote_fee??'0';
-   x.tolerance_eur??=x.tolerance??'0.20';
-   for(const f of ['included_weight_kg','base_rate_eur','extra_kg_rate_eur','fuel_pct','remote_fee_eur','tolerance_eur'])x[f]=number(x[f],decimal,thousands);
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const IS_PROD = NODE_ENV === 'production';
+const MAX_BODY_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 20)) * 1024 * 1024;
+const SESSION_TTL_HOURS = Math.min(24, Math.max(1, Number(process.env.SESSION_TTL_HOURS || 12)));
+const INVITE_TTL_HOURS = Math.min(168, Math.max(1, Number(process.env.INVITE_TTL_HOURS || 72)));
+const RETENTION_DAYS = Math.min(365, Math.max(7, Number(process.env.AUDIT_RETENTION_DAYS || 90)));
+const APP_URL = String(process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const DB_PATH = process.env.DB_PATH || (IS_PROD ? '/data/carrieraudit.sqlite' : join(ROOT, 'data', 'carrieraudit.sqlite'));
+const COOKIE_NAME = IS_PROD ? '__Host-caa_session' : 'caa_session';
+const CSRF_COOKIE_NAME = 'caa_csrf';
+
+
+async function loadEncryptionKey() {
+  const raw = process.env.DATA_ENCRYPTION_KEY;
+  if (raw) {
+    const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+    if (key.length !== 32) throw new Error('DATA_ENCRYPTION_KEY must be 32 bytes encoded as 64 hex characters or base64');
+    return key;
   }
-  x._source_row=index+2;return x;
- });
+  // Closed-pilot fallback: generate once and keep the key on the persistent data volume.
+  const keyPath = join(dirname(DB_PATH), '.carrier-audit-encryption-key');
+  try {
+    const handle = await open(keyPath, 'wx', 0o600);
+    const generated = randomBytes(32);
+    try { await handle.writeFile(generated); await handle.sync(); }
+    finally { await handle.close(); }
+    await chmod(keyPath, 0o600);
+    console.info(JSON.stringify({level:'info',event:'encryption_key_initialized'}));
+    return generated;
+  } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const existing = await readFile(keyPath);
+  if (existing.length !== 32) throw new Error('Persistent encryption key file is invalid; do not replace it while encrypted audit data exists');
+  await chmod(keyPath, 0o600);
+  return existing;
 }
-async function readBody(req){
- return new Promise((resolve,reject)=>{
-  const chunks=[];let size=0;
-  req.on('data',chunk=>{size+=chunk.length;if(size>maxBytes){reject(Object.assign(new Error('Request exceeds upload limit'),{status:413}));req.destroy();}else chunks.push(chunk);});
-  req.on('end',()=>resolve(Buffer.concat(chunks)));
-  req.on('error',reject);
- });
-}
-function csvSafe(value){let s=String(value??'');if(/^[\s\u0000-\u001f]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
-const demo={
- invoiceCsv:'invoice_number,invoice_date,shipment_id,service,billed_weight_kg,base_charge_eur,fuel_surcharge_eur,remote_surcharge_eur,other_surcharge_eur,total_charge_eur\nINV-1001,2026-11-01,PKG-001,STANDARD,3.50,8.00,1.60,0,0,9.60\nINV-1001,2026-11-01,PKG-002,STANDARD,1.00,6.00,1.20,0,0,7.20\nINV-1001,2026-11-01,PKG-002,STANDARD,1.00,6.00,1.20,0,0,7.20',
- shipmentCsv:'shipment_id,shipped_date,service,actual_weight_kg,remote_area,cancelled\nPKG-001,2026-10-28,STANDARD,2.00,false,false\nPKG-002,2026-10-29,STANDARD,1.00,false,false',
- tariffCsv:'service,included_weight_kg,base_rate_eur,extra_kg_rate_eur,fuel_pct,remote_fee_eur,tolerance_eur\nSTANDARD,2.00,6.00,1.10,20,0,0.20'
+
+await mkdir(dirname(DB_PATH), { recursive: true });
+const ENCRYPTION_KEY = await loadEncryptionKey();
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = FULL;
+  PRAGMA busy_timeout = 5000;
+  CREATE TABLE IF NOT EXISTS organisations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('active','disabled')),
+    is_platform_admin INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS memberships (
+    organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('owner','admin','member','viewer')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (organisation_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    csrf_hash TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
+  CREATE TABLE IF NOT EXISTS invitations (
+    id TEXT PRIMARY KEY,
+    organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    email TEXT NOT NULL COLLATE NOCASE,
+    role TEXT NOT NULL CHECK(role IN ('owner','admin','member','viewer')),
+    token_hash TEXT NOT NULL UNIQUE,
+    created_by TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    accepted_at TEXT,
+    revoked_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_invites_org ON invitations(organisation_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS audits (
+    id TEXT PRIMARY KEY,
+    organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    created_by TEXT NOT NULL REFERENCES users(id),
+    invoice_reference TEXT NOT NULL,
+    currency TEXT NOT NULL CHECK(currency = 'EUR'),
+    period_label TEXT NOT NULL,
+    line_count INTEGER NOT NULL,
+    flagged_count INTEGER NOT NULL,
+    billed_total_cents INTEGER NOT NULL,
+    candidate_variance_cents INTEGER NOT NULL,
+    payload_ciphertext TEXT NOT NULL,
+    payload_nonce TEXT NOT NULL,
+    payload_tag TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_audits_org_created ON audits(organisation_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_audits_expiry ON audits(expires_at);
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id TEXT PRIMARY KEY,
+    organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT,
+    metadata_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_audit_log_org_created ON audit_log(organisation_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS bootstrap_setups (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE, organisation_name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_bootstrap_setups_expiry ON bootstrap_setups(expires_at);
+`);
+// Forward-compatible additive migration for previously created pilot databases.
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
+if (!userColumns.includes('is_platform_admin')) db.exec('ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0');
+
+const nowIso = () => new Date().toISOString();
+const uuid = () => randomBytes(16).toString('hex');
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const json = (res, status, data, headers = {}) => {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'same-origin',
+    'x-frame-options': 'DENY',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+    ...(IS_PROD ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
+    ...headers
+  });
+  res.end(body);
 };
-async function handler(req,res){
- const u=new URL(req.url,'http://localhost');
- if(req.method==='GET'&&u.pathname==='/healthz')return send(res,200,{ok:true,service:'carrier-audit',scope:'EU-EEA-UK'});
- if(req.method==='GET'&&u.pathname==='/api/config')return send(res,200,{demoMode,countries,currencies,maxUploadBytes:maxBytes,features:['csv-import','deterministic-reconciliation','potential-discrepancy-review','csv-export'],limitations:['CSV only in this MVP','No native carrier APIs','No production authentication or tenant persistence']});
- if(req.method==='GET'&&u.pathname==='/api/demo'){
-  const audit=runAudit({invoices:mapRows(parseRows(demo.invoiceCsv),'invoice','.',','),shipments:mapRows(parseRows(demo.shipmentCsv),'shipment','.',','),tariffs:mapRows(parseRows(demo.tariffCsv),'tariff','.',',')});
-  auditStore.set('demo-audit',audit);return send(res,200,{id:'demo-audit',demo:true,currency:'EUR',summary:audit.summary,rows:audit.rows});
- }
- if(req.method==='POST'&&u.pathname==='/api/audits'){
-  if(!demoMode||!token||req.headers.authorization!==`Bearer ${token}`)return send(res,401,{error:'Server-side uploads are disabled until DEMO_ACCESS_TOKEN is configured'});
-  const raw=await readBody(req);
-  if(!String(req.headers['content-type']||'').includes('application/json'))return send(res,415,{error:'Submit JSON containing invoiceCsv, shipmentCsv and tariffCsv'});
-  let data;try{data=JSON.parse(raw.toString('utf8'));}catch{return send(res,400,{error:'Invalid JSON'});}
-  for(const f of ['invoiceCsv','shipmentCsv','tariffCsv'])if(typeof data[f]!=='string')return send(res,400,{error:`${f} is required`});
-  const currency=String(data.currency||'EUR').toUpperCase();if(!currencies.includes(currency))return send(res,400,{error:'Unsupported currency'});
-  try{
-   const decimal=data.decimalSeparator===','?',':'.';const thousands=data.thousandsSeparator||(decimal===','?'.':',');
-   const audit=runAudit({invoices:mapRows(parseRows(data.invoiceCsv),'invoice',decimal,thousands),shipments:mapRows(parseRows(data.shipmentCsv),'shipment',decimal,thousands),tariffs:mapRows(parseRows(data.tariffCsv),'tariff',decimal,thousands)});
-   const id=`audit-${Date.now()}`;auditStore.set(id,{...audit,currency});return send(res,201,{id,demo:true,currency,summary:audit.summary,rows:audit.rows,notice:'All exceptions are potential discrepancies and require merchant review.'});
-  }catch(e){return send(res,422,{error:'Could not process audit',detail:e.message});}
- }
- if(req.method==='GET'&&u.pathname==='/sales'){
-  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});return res.end(await readFile(join(root,'mvp','sales.html'),'utf8'));
- }
- if(req.method==='POST'&&u.pathname==='/api/enquiries'){
-  let data;try{data=JSON.parse((await readBody(req)).toString('utf8'));}catch{return send(res,400,{error:'Invalid JSON'});}
-  try{const saved=await storeEnquiry(data);return send(res,201,{id:saved.id,createdAt:saved.createdAt,message:'Enquiry received. Follow-up from info@operantlabs.io.'});}catch(e){return send(res,e.status||500,{error:e.message||'Could not save enquiry.',errors:e.errors});}
- }
- const exportMatch=u.pathname.match(/^\/api\/audits\/([a-z0-9-]+)\/export\.csv$/);
- if(req.method==='GET'&&exportMatch){
-  const audit=auditStore.get(exportMatch[1]);if(!audit)return send(res,404,{error:'Audit not found'});
-  const csv=downloadCsv(audit.rows).split(/\r?\n/).map(line=>line.replace(/(^|,)([^,]*)(?=,|$)/g,(cell)=>/^[\s]*[=+@-]/.test(cell)?`'${cell}`:cell)).join('\n');
-  res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="carrier-audit.csv"','cache-control':'no-store'});return res.end(csv);
- }
- if(req.method==='GET'){
-  const relative=normalize(decodeURIComponent(u.pathname)).replace(/^([/\\]|\.\.(?:[/\\]|$))+/, '');
-  const base=join(root,'mvp');const file=join(base,relative||'index.html');
-  if(!file.startsWith(base+sep))return send(res,403,{error:'Forbidden'});
-  try{if(!(await stat(file)).isFile())throw new Error('not a file');const ext=extname(file);const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8'};res.writeHead(200,{'content-type':types[ext]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});return res.end(await readFile(file));}catch{return send(res,404,{error:'Not found'});}
- }
- return send(res,405,{error:'Method not allowed'});
+function encryptJson(value) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', ENCRYPTION_KEY, nonce);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return { ciphertext: ciphertext.toString('base64'), nonce: nonce.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
 }
-http.createServer((req,res)=>handler(req,res).catch(e=>send(res,e.status||500,{error:e.status?e.message:'Internal server error'}))).listen(port,'0.0.0.0',()=>console.log(`CarrierAudit listening on ${port}`));
+function decryptJson(record) {
+  const decipher = createDecipheriv('aes-256-gcm', ENCRYPTION_KEY, Buffer.from(record.payload_nonce, 'base64'));
+  decipher.setAuthTag(Buffer.from(record.payload_tag, 'base64'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(record.payload_ciphertext, 'base64')), decipher.final()]);
+  return JSON.parse(plain.toString('utf8'));
+}
+function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+  return { salt, hash: scryptSync(password, salt, 64).toString('hex') };
+}
+function passwordMatches(password, salt, stored) {
+  const actual = scryptSync(password, salt, 64);
+  const expected = Buffer.from(stored, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+function cookieValue(req, name) {
+  const cookieHeader = String(req.headers.cookie || '');
+  for (const part of cookieHeader.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return '';
+}
+function setSessionCookie(res, token, csrf, maxAge) {
+  const secure = IS_PROD ? '; Secure' : '';
+  res.setHeader('set-cookie', [
+    `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`,
+    `${CSRF_COOKIE_NAME}=${encodeURIComponent(csrf)}; Path=/; SameSite=Strict; Max-Age=${maxAge}${secure}`
+  ]);
+}
+function clearSessionCookie(res) {
+  const secure = IS_PROD ? '; Secure' : '';
+  res.setHeader('set-cookie', [
+    `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`,
+    `${CSRF_COOKIE_NAME}=; Path=/; SameSite=Strict; Max-Age=0${secure}`
+  ]);
+}
+function createSession(userId) {
+  const token = randomBytes(32).toString('base64url');
+  const csrf = randomBytes(32).toString('base64url');
+  const created = new Date();
+  const expires = new Date(created.getTime() + SESSION_TTL_HOURS * 3600_000);
+  db.prepare(`INSERT INTO sessions(token_hash,csrf_hash,user_id,created_at,expires_at,last_seen_at) VALUES(?,?,?,?,?,?)`)
+    .run(sha256(token), sha256(csrf), userId, created.toISOString(), expires.toISOString(), created.toISOString());
+  return { token, csrf, expiresAt: expires.toISOString() };
+}
+function getSession(req) {
+  const token = cookieValue(req, COOKIE_NAME);
+  if (!token || token.length > 256) return null;
+  const row = db.prepare(`SELECT s.token_hash,s.csrf_hash,s.expires_at,u.id AS user_id,u.email,u.status,u.is_platform_admin,
+      m.organisation_id,m.role,o.name AS organisation_name
+    FROM sessions s JOIN users u ON u.id=s.user_id
+    JOIN memberships m ON m.user_id=u.id JOIN organisations o ON o.id=m.organisation_id
+    WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' LIMIT 1`).get(sha256(token), nowIso());
+  if (!row) return null;
+  db.prepare('UPDATE sessions SET last_seen_at=? WHERE token_hash=?').run(nowIso(), row.token_hash);
+  return { tokenHash: row.token_hash, csrfHash: row.csrf_hash, userId: row.user_id, email: row.email, orgId: row.organisation_id, orgName: row.organisation_name, role: row.role, platformAdmin: Boolean(row.is_platform_admin) };
+}
+function requireCsrf(req, session) {
+  const token = String(req.headers['x-csrf-token'] || '');
+  const cookieToken = cookieValue(req, CSRF_COOKIE_NAME);
+  if (!token || token.length > 256 || token !== cookieToken || !timingSafeEqual(Buffer.from(sha256(token)), Buffer.from(session.csrfHash))) {
+    const err = new Error('CSRF validation failed'); err.status = 403; throw err;
+  }
+}
+function requireRole(session, allowed = ['owner','admin']) {
+  if (!allowed.includes(session.role)) { const err = new Error('Insufficient permissions'); err.status = 403; throw err; }
+}
+async function readJson(req) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) { const err = new Error('Request body exceeds configured limit'); err.status = 413; throw err; }
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { const err = new Error('Invalid JSON body'); err.status = 400; throw err; }
+}
+function logEvent(orgId, actorId, action, resourceType, resourceId = null, metadata = {}) {
+  db.prepare(`INSERT INTO audit_log(id,organisation_id,actor_user_id,action,resource_type,resource_id,metadata_json,created_at)
+    VALUES(?,?,?,?,?,?,?,?)`).run(uuid(), orgId, actorId, action, resourceType, resourceId, JSON.stringify(metadata), nowIso());
+}
+function bootstrapAdmin() {
+  const email = String(process.env.BOOTSTRAP_ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!email) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('BOOTSTRAP_ADMIN_EMAIL must be a valid email address');
+  if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email)) return;
+  const password = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || '');
+  const orgName = String(process.env.BOOTSTRAP_ORG_NAME || 'Operant Labs').trim().slice(0,120);
+  if (password) {
+    if (password.length < 16) throw new Error('BOOTSTRAP_ADMIN_PASSWORD must contain at least 16 characters');
+    const userId=uuid(), orgId=uuid(), createdAt=nowIso(), creds=hashPassword(password);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,orgName,createdAt);
+      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at) VALUES(?,?,?,?,?,1,?,?)').run(userId,email,creds.hash,creds.salt,'active',createdAt,createdAt);
+      db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',createdAt);
+      logEvent(orgId,userId,'bootstrap_owner_created','user',userId,{email,method:'environment'});
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+    return;
+  }
+  const active = db.prepare('SELECT id FROM bootstrap_setups WHERE email=? COLLATE NOCASE AND used_at IS NULL AND expires_at>?').get(email,nowIso());
+  if (active) return;
+  const token=randomBytes(32).toString('base64url'), createdAt=nowIso(), expiresAt=new Date(Date.now()+24*3600_000).toISOString();
+  db.prepare('INSERT INTO bootstrap_setups(id,email,organisation_name,token_hash,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(uuid(),email,orgName,sha256(token),createdAt,expiresAt);
+  // Single-use 24-hour bearer link; restrict access to deployment logs.
+  console.warn(JSON.stringify({level:'notice',event:'platform_owner_setup_required',setupUrl:APP_URL+'/portal?setup='+encodeURIComponent(token),expiresAt}));
+}
+function purgeExpiredData() {
+  const expired = db.prepare('SELECT id,organisation_id FROM audits WHERE expires_at<=?').all(nowIso());
+  const remove = db.prepare('DELETE FROM audits WHERE id=?');
+  for (const audit of expired) { remove.run(audit.id); logEvent(audit.organisation_id,null,'retention_expired','audit',audit.id); }
+  db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(nowIso());
+  db.prepare('DELETE FROM invitations WHERE expires_at<=? OR revoked_at IS NOT NULL OR accepted_at IS NOT NULL').run(nowIso());
+}
+bootstrapAdmin();
+purgeExpiredData();
+
+const rateBuckets = new Map();
+function rateLimit(req, key, limit, windowMs) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const bucketKey = `${key}:${ip}`; const now = Date.now();
+  let bucket = rateBuckets.get(bucketKey);
+  if (!bucket || now - bucket.start > windowMs) bucket = { start: now, count: 0 };
+  bucket.count++; rateBuckets.set(bucketKey, bucket);
+  if (rateBuckets.size > 5000) for (const [k,v] of rateBuckets) if (now-v.start > windowMs*2) rateBuckets.delete(k);
+  if (bucket.count > limit) { const err = new Error('Too many requests. Try again later.'); err.status = 429; throw err; }
+}
+function normalizeNumber(value, decimal = '.', thousands = ',') {
+  if (typeof value === 'number') return value;
+  let raw = String(value ?? '').trim().replace(/[€£$\s]/g, '');
+  if (!raw) throw new Error('Missing numeric value');
+  if (decimal === ',') raw = raw.replaceAll(thousands, '').replace(',', '.');
+  else raw = raw.replaceAll(thousands, '');
+  const number = Number(raw); if (!Number.isFinite(number)) throw new Error('Invalid numeric field'); return number;
+}
+function normalizeRows(rows, kind, decimal, thousands) {
+  return rows.map((row, index) => {
+    const item = { ...row };
+    if (kind === 'invoice') {
+      item.invoice_number ??= item.invoice_reference ?? item.invoice_id ?? '';
+      item.shipment_id ??= item.consignment_reference ?? item.tracking_number ?? '';
+      item.invoice_date ??= item.date ?? '';
+      item.service ??= item.service_code ?? '';
+      item.billed_weight_kg ??= item.billed_weight ?? item.chargeable_weight ?? '';
+      item.base_charge_eur ??= item.base_charge ?? item.net_amount ?? item.amount ?? '';
+      item.fuel_surcharge_eur ??= item.fuel_surcharge ?? '0';
+      item.remote_surcharge_eur ??= item.remote_surcharge ?? '0';
+      item.other_surcharge_eur ??= item.other_surcharge ?? '0';
+      item.total_charge_eur ??= item.total_charge ?? item.total_net ?? item.amount ?? '';
+      for (const field of ['billed_weight_kg','base_charge_eur','fuel_surcharge_eur','remote_surcharge_eur','other_surcharge_eur','total_charge_eur']) if (item[field] !== '') item[field] = normalizeNumber(item[field],decimal,thousands);
+    } else if (kind === 'shipment') {
+      item.shipment_id ??= item.consignment_reference ?? item.tracking_number ?? '';
+      item.shipped_date ??= item.ship_date ?? item.date ?? '';
+      item.actual_weight_kg ??= item.manifest_weight ?? item.actual_weight ?? '';
+      item.service ??= item.service_code ?? '';
+      item.remote_area ??= item.remote ?? 'false';
+      item.cancelled ??= 'false';
+      if (item.actual_weight_kg !== '') item.actual_weight_kg = normalizeNumber(item.actual_weight_kg,decimal,thousands);
+    } else {
+      item.service ??= item.service_code ?? '';
+      item.included_weight_kg ??= item.included_weight ?? '0';
+      item.base_rate_eur ??= item.base_rate ?? '0';
+      item.extra_kg_rate_eur ??= item.extra_kg_rate ?? '0';
+      item.fuel_pct ??= item.fuel_percent ?? '0';
+      item.remote_fee_eur ??= item.remote_fee ?? '0';
+      item.tolerance_eur ??= item.tolerance ?? '0.20';
+      for (const field of ['included_weight_kg','base_rate_eur','extra_kg_rate_eur','fuel_pct','remote_fee_eur','tolerance_eur']) item[field] = normalizeNumber(item[field],decimal,thousands);
+    }
+    item._source_row = index + 2;
+    return item;
+  });
+}
+function csvRows(input) {
+  const rows = parseCsv(String(input).replace(/^\uFEFF/,''));
+  if (!rows.length) throw new Error('CSV needs a header row and at least one data row');
+  if (rows.length > 250000) throw new Error('CSV exceeds the 250,000-row limit');
+  return rows;
+}
+function toCents(value) { return Math.round((Number(value) || 0) * 100); }
+function auditSummary(result) {
+  return {
+    invoiceLines: result.summary.invoiceLines,
+    flaggedLines: result.summary.flaggedLines,
+    cleanLines: result.summary.cleanLines,
+    totalBilled: result.summary.totalBilled,
+    potentialVariance: result.summary.potentialVariance,
+    unmatchedShipments: result.summary.unmatchedShipments
+  };
+}
+function requireSession(req) {
+  const session = getSession(req);
+  if (!session) { const err = new Error('Sign in to access this organisation workspace'); err.status = 401; throw err; }
+  return session;
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, APP_URL);
+  const method = req.method || 'GET';
+  if (method === 'OPTIONS') return json(res,204,{}, {'access-control-allow-methods':'GET,POST,DELETE,OPTIONS','access-control-allow-headers':'content-type,x-csrf-token'});
+  if (method === 'GET' && url.pathname === '/healthz') return json(res,200,{ok:true,service:'carrier-audit',status:'live',database:'connected',timestamp:nowIso()});
+  if (method === 'GET' && url.pathname === '/readyz') {
+    try { db.prepare('SELECT 1 AS ok').get(); return json(res,200,{ready:true,database:'ready',encryption:'configured'}); }
+    catch { return json(res,503,{ready:false}); }
+  }
+  if (method === 'GET' && url.pathname === '/sales') {
+    const body = await readFile(join(ROOT,'mvp','sales.html'));
+    res.writeHead(200,{
+      'content-type':'text/html; charset=utf-8',
+      'cache-control':'no-store',
+      'x-content-type-options':'nosniff',
+      'referrer-policy':'same-origin',
+      'x-frame-options':'DENY',
+      'content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    });
+    return res.end(body);
+  }
+  if (method === 'GET' && url.pathname.startsWith('/assets/')) {
+    const assetName = url.pathname.slice('/assets/'.length);
+    if (!/^hero-(courier|audit|client)\.svg$/.test(assetName)) return json(res,404,{error:'Asset not found'});
+    const body = await readFile(join(ROOT,'mvp','assets',assetName));
+    res.writeHead(200,{'content-type':'image/svg+xml; charset=utf-8','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'});
+    return res.end(body);
+  }
+  if (method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/portal' || url.pathname === '/portal.html' || url.pathname === '/audit-engine.mjs')) {
+    const path = url.pathname === '/portal' ? 'portal.html' : url.pathname === '/portal.html' ? 'portal.html' : url.pathname === '/audit-engine.mjs' ? 'audit-engine.mjs' : 'index.html';
+    const body = await readFile(join(ROOT,'mvp',path));
+    const types = {'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8'};
+    res.writeHead(200,{
+      'content-type':types[extname(path)] || 'application/octet-stream',
+      'cache-control':path.endsWith('.html')?'no-store':'public, max-age=300',
+      'x-content-type-options':'nosniff','referrer-policy':'same-origin','x-frame-options':'DENY',
+      'content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    });
+    return res.end(body);
+  }
+  if (method === 'GET' && url.pathname === '/api/config') return json(res,200,{service:'CarrierAudit',workspaceMode:'invite-only',calculationCurrency:'EUR',supportedImports:['CSV'],maxUploadBytes:MAX_BODY_BYTES,auditRetentionDays:RETENTION_DAYS,features:['organisation-workspaces','role-based-access','persistent-audits','encrypted-audit-payloads','audit-log','single-use-team-invites','csv-export'],notices:['Potential discrepancies require human review','No native carrier APIs are connected','XLSX and PDF imports are not yet enabled']});
+  if (method === 'GET' && url.pathname === '/api/demo') {
+    const invoices = csvRows(`invoice_number,invoice_date,shipment_id,service,billed_weight_kg,base_charge_eur,fuel_surcharge_eur,remote_surcharge_eur,other_surcharge_eur,total_charge_eur\nDEMO-1,2026-11-01,SHP-1,STANDARD,1.20,6.00,1.20,0,0,7.20\nDEMO-1,2026-11-01,SHP-2,STANDARD,4.20,8.50,1.70,0,0,10.20\nDEMO-1,2026-11-01,SHP-3,EXPRESS,3.00,12.30,2.21,4.50,0,19.01`);
+    const shipments = csvRows(`shipment_id,service,actual_weight_kg,remote_area,cancelled\nSHP-1,STANDARD,1.20,false,false\nSHP-2,STANDARD,3.40,false,false\nSHP-3,EXPRESS,2.10,true,false`);
+    const tariffs = csvRows(`service,included_weight_kg,base_rate_eur,extra_kg_rate_eur,fuel_pct,remote_fee_eur,tolerance_eur\nSTANDARD,2.00,6.00,1.10,20,3,0.20\nEXPRESS,1.00,9.00,1.50,18,4.50,0.20`);
+    const result = runAudit({invoices:normalizeRows(invoices,'invoice','.',','),shipments:normalizeRows(shipments,'shipment','.',','),tariffs:normalizeRows(tariffs,'tariff','.',',')});
+    return json(res,200,{demo:true,summary:auditSummary(result),rows:result.rows});
+  }
+
+  if (method === 'GET' && url.pathname === '/api/bootstrap/inspect') {
+    const token=String(url.searchParams.get('token')||'');
+    if(token.length<30||token.length>256)return json(res,400,{error:'Invalid setup link'});
+    const setup=db.prepare('SELECT email,organisation_name,expires_at FROM bootstrap_setups WHERE token_hash=? AND used_at IS NULL AND expires_at>?').get(sha256(token),nowIso());
+    if(!setup)return json(res,404,{error:'This setup link is invalid, expired or already used'});
+    return json(res,200,{email:setup.email,organisationName:setup.organisation_name,expiresAt:setup.expires_at});
+  }
+  if (method === 'POST' && url.pathname === '/api/bootstrap/complete') {
+    rateLimit(req,'bootstrap-complete',5,60*60_000);
+    const origin=String(req.headers.origin||''); if(origin!==APP_URL)return json(res,403,{error:'Origin validation failed'});
+    const body=await readJson(req), token=String(body.token||''), password=String(body.password||'');
+    if(token.length<30||token.length>256||password.length<16||password.length>256)return json(res,400,{error:'Use the valid setup link and a password of at least 16 characters'});
+    const setup=db.prepare('SELECT * FROM bootstrap_setups WHERE token_hash=? AND used_at IS NULL AND expires_at>?').get(sha256(token),nowIso());
+    if(!setup)return json(res,404,{error:'This setup link is invalid, expired or already used'});
+    if(db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(setup.email))return json(res,409,{error:'The platform owner account has already been created'});
+    const userId=uuid(),orgId=uuid(),createdAt=nowIso(),creds=hashPassword(password);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,setup.organisation_name,createdAt);
+      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at) VALUES(?,?,?,?,?,1,?,?)').run(userId,setup.email,creds.hash,creds.salt,'active',createdAt,createdAt);
+      db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',createdAt);
+      db.prepare('UPDATE bootstrap_setups SET used_at=? WHERE id=? AND used_at IS NULL').run(createdAt,setup.id);
+      logEvent(orgId,userId,'bootstrap_owner_created','user',userId,{email:setup.email,method:'one_time_setup_link'});
+      db.exec('COMMIT');
+    } catch(error) { db.exec('ROLLBACK'); throw error; }
+    const session=createSession(userId); setSessionCookie(res,session.token,session.csrf,SESSION_TTL_HOURS*3600);
+    return json(res,201,{user:{id:userId,email:setup.email,role:'owner',platformAdmin:true},organisation:{id:orgId,name:setup.organisation_name},csrfToken:session.csrf,expiresAt:session.expiresAt});
+  }
+  if (method === 'POST' && url.pathname === '/api/auth/login') {
+    rateLimit(req,'login',10,15*60_000);
+    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req); const email = String(body.email || '').trim().toLowerCase(); const password = String(body.password || '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 1 || password.length > 256) return json(res,400,{error:'Enter a valid email and password'});
+    const user = db.prepare('SELECT id,email,password_hash,password_salt,status,is_platform_admin FROM users WHERE email=? COLLATE NOCASE').get(email);
+    if (!user || user.status !== 'active' || !passwordMatches(password,user.password_salt,user.password_hash)) return json(res,401,{error:'Email or password is incorrect'});
+    const memberships = db.prepare(`SELECT m.organisation_id,m.role,o.name FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=? ORDER BY o.created_at LIMIT 1`).get(user.id);
+    if (!memberships) return json(res,403,{error:'No active organisation membership. Contact your organisation administrator.'});
+    const session = createSession(user.id); db.prepare('UPDATE users SET last_login_at=? WHERE id=?').run(nowIso(),user.id);
+    logEvent(memberships.organisation_id,user.id,'user_signed_in','session',null);
+    setSessionCookie(res,session.token,session.csrf,SESSION_TTL_HOURS*3600);
+    return json(res,200,{user:{id:user.id,email:user.email,role:memberships.role,platformAdmin:Boolean(user.is_platform_admin)},organisation:{id:memberships.organisation_id,name:memberships.name},csrfToken:session.csrf,expiresAt:session.expiresAt});
+  }
+  if (method === 'POST' && url.pathname === '/api/auth/logout') {
+    const session = requireSession(req); requireCsrf(req,session);
+    db.prepare('DELETE FROM sessions WHERE token_hash=?').run(session.tokenHash); clearSessionCookie(res);
+    logEvent(session.orgId,session.userId,'user_signed_out','session',null); return json(res,200,{ok:true});
+  }
+  if (method === 'GET' && url.pathname === '/api/auth/me') {
+    const session = getSession(req); if (!session) return json(res,401,{authenticated:false});
+    const csrfToken = cookieValue(req,CSRF_COOKIE_NAME);
+    return json(res,200,{authenticated:true,user:{id:session.userId,email:session.email,role:session.role,platformAdmin:session.platformAdmin},organisation:{id:session.orgId,name:session.orgName},csrfToken});
+  }
+  if (method === 'GET' && url.pathname === '/api/invites/inspect') {
+    const token = String(url.searchParams.get('token') || ''); if (token.length < 30 || token.length > 256) return json(res,400,{error:'Invalid invitation link'});
+    const invite = db.prepare(`SELECT i.email,i.role,i.expires_at,o.name AS organisation_name FROM invitations i JOIN organisations o ON o.id=i.organisation_id WHERE i.token_hash=? AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>?`).get(sha256(token),nowIso());
+    if (!invite) return json(res,404,{error:'This invitation is invalid, expired or already used'});
+    return json(res,200,{email:invite.email,role:invite.role,organisationName:invite.organisation_name,expiresAt:invite.expires_at});
+  }
+  if (method === 'POST' && url.pathname === '/api/invites/accept') {
+    rateLimit(req,'invite-accept',8,15*60_000);
+    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req); const token = String(body.token || ''); const password = String(body.password || '');
+    if (token.length < 30 || token.length > 256 || password.length < 12 || password.length > 256) return json(res,400,{error:'Invitation token or password is invalid. Use at least 12 characters for the password.'});
+    const invite = db.prepare(`SELECT * FROM invitations WHERE token_hash=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?`).get(sha256(token),nowIso());
+    if (!invite) return json(res,404,{error:'This invitation is invalid, expired or already used'});
+    if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(invite.email)) return json(res,409,{error:'An account already exists for this email. Ask the organisation owner to invite a different address.'});
+    const userId=uuid(), createdAt=nowIso(), creds=hashPassword(password);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`INSERT INTO users(id,email,password_hash,password_salt,status,created_at) VALUES(?,?,?,?, 'active',?)`).run(userId,invite.email,creds.hash,creds.salt,createdAt);
+      db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(invite.organisation_id,userId,invite.role,createdAt);
+      db.prepare('UPDATE invitations SET accepted_at=? WHERE id=?').run(createdAt,invite.id);
+      logEvent(invite.organisation_id,userId,'invitation_accepted','invitation',invite.id,{email:invite.email,role:invite.role});
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+    const session=createSession(userId); setSessionCookie(res,session.token,session.csrf,SESSION_TTL_HOURS*3600);
+    return json(res,201,{user:{id:userId,email:invite.email,role:invite.role},organisation:{id:invite.organisation_id},csrfToken:session.csrf,expiresAt:session.expiresAt});
+  }
+
+  // All organisation routes below require a live session. Mutating routes additionally require a CSRF token.
+  if (method === 'POST' && url.pathname === '/api/enquiries') {
+    rateLimit(req,'sales-enquiry',12,60*60_000);
+    const origin = String(req.headers.origin || '');
+    if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req);
+    try {
+      const saved = await storeEnquiry(body);
+      return json(res,201,{id:saved.id,createdAt:saved.createdAt,message:'Enquiry received. Follow-up from info@operantlabs.io.'});
+    } catch (error) {
+      return json(res,error.status || 500,{error:error.message || 'Could not save enquiry.',errors:error.errors || {}});
+    }
+  }
+
+  if (url.pathname.startsWith('/api/')) {
+    const session = requireSession(req);
+    if (['POST','DELETE','PUT','PATCH'].includes(method)) {
+      const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+      requireCsrf(req,session);
+    }
+    if (method === 'POST' && url.pathname === '/api/auth/change-password') {
+      rateLimit(req,'password-change',8,60*60_000);
+      const body=await readJson(req);
+      const currentPassword=String(body.currentPassword||''), newPassword=String(body.newPassword||'');
+      const user=db.prepare('SELECT password_hash,password_salt FROM users WHERE id=?').get(session.userId);
+      if (!user || !passwordMatches(currentPassword,user.password_salt,user.password_hash)) return json(res,403,{error:'Current password is incorrect'});
+      if (newPassword.length < 12 || newPassword.length > 256) return json(res,400,{error:'New password must be between 12 and 256 characters'});
+      const creds=hashPassword(newPassword);
+      db.prepare('UPDATE users SET password_hash=?,password_salt=? WHERE id=?').run(creds.hash,creds.salt,session.userId);
+      db.prepare('DELETE FROM sessions WHERE user_id=?').run(session.userId);
+      const renewed=createSession(session.userId); setSessionCookie(res,renewed.token,renewed.csrf,SESSION_TTL_HOURS*3600);
+      logEvent(session.orgId,session.userId,'password_changed','user',session.userId);
+      return json(res,200,{ok:true,csrfToken:renewed.csrf,expiresAt:renewed.expiresAt,notice:'Password updated. Other sessions have been signed out.'});
+    }
+    if (method === 'GET' && url.pathname === '/api/audits') {
+      const rows=db.prepare(`SELECT id,invoice_reference,currency,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,created_at,expires_at FROM audits WHERE organisation_id=? ORDER BY created_at DESC LIMIT 100`).all(session.orgId);
+      return json(res,200,{audits:rows.map(x=>({...x,billed_total_eur:x.billed_total_cents/100,candidate_variance_eur:x.candidate_variance_cents/100}))});
+    }
+    if (method === 'POST' && url.pathname === '/api/audits') {
+      requireRole(session,['owner','admin','member']);
+      rateLimit(req,'audit-upload',30,60*60_000);
+      const body=await readJson(req);
+      for (const key of ['invoiceCsv','shipmentCsv','tariffCsv']) if (typeof body[key] !== 'string' || body[key].length < 5) return json(res,400,{error:`${key} must contain CSV text`});
+      const decimal=body.decimalSeparator===','?',':'.';
+      const thousands=body.thousandsSeparator || (decimal===','?'.':',');
+      const currency=String(body.currency || 'EUR').toUpperCase();
+      if (currency !== 'EUR') return json(res,422,{error:'EUR is the only fully implemented calculation currency. Other currencies will be enabled after currency-specific reconciliation tests.'});
+      const invoices=normalizeRows(csvRows(body.invoiceCsv),'invoice',decimal,thousands);
+      const shipments=normalizeRows(csvRows(body.shipmentCsv),'shipment',decimal,thousands);
+      const tariffs=normalizeRows(csvRows(body.tariffCsv),'tariff',decimal,thousands);
+      const result=runAudit({invoices,shipments,tariffs});
+      if (!result.rows.length) return json(res,422,{error:'No invoice records were produced from the uploaded file'});
+      const id=uuid(), createdAt=nowIso(), expiresAt=new Date(Date.now()+RETENTION_DAYS*86400_000).toISOString();
+      const invoiceReference=String(body.invoiceReference || invoices[0]?.invoice_number || `Audit ${createdAt.slice(0,10)}`).slice(0,120);
+      const period=String(body.periodLabel || invoices[0]?.invoice_date || '').slice(0,50);
+      const payload=encryptJson({rows:result.rows,sourceFiles:{invoiceCsv:body.invoiceCsv,shipmentCsv:body.shipmentCsv,tariffCsv:body.tariffCsv},summary:result.summary});
+      db.prepare(`INSERT INTO audits(id,organisation_id,created_by,invoice_reference,currency,period_label,line_count,flagged_count,billed_total_cents,candidate_variance_cents,payload_ciphertext,payload_nonce,payload_tag,created_at,expires_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,session.orgId,session.userId,invoiceReference,currency,period,result.summary.invoiceLines,result.summary.flaggedLines,toCents(result.summary.totalBilled),toCents(result.summary.potentialVariance),payload.ciphertext,payload.nonce,payload.tag,createdAt,expiresAt);
+      logEvent(session.orgId,session.userId,'audit_created','audit',id,{lineCount:result.summary.invoiceLines,flaggedCount:result.summary.flaggedLines});
+      return json(res,201,{id,invoiceReference,currency,summary:auditSummary(result),createdAt,expiresAt,notice:'Potential discrepancies require human review. Uploaded source files and result data are encrypted in persistent storage.'});
+    }
+    const auditMatch=url.pathname.match(/^\/api\/audits\/([a-f0-9]+)$/);
+    const exportMatch=url.pathname.match(/^\/api\/audits\/([a-f0-9]+)\/export\.csv$/);
+    if ((method === 'GET' || method === 'DELETE') && auditMatch) {
+      if (method === 'DELETE') requireRole(session,['owner','admin']);
+      const audit=db.prepare('SELECT * FROM audits WHERE id=? AND organisation_id=?').get(auditMatch[1],session.orgId);
+      if (!audit) return json(res,404,{error:'Audit not found'});
+      if (method==='DELETE') { db.prepare('DELETE FROM audits WHERE id=? AND organisation_id=?').run(audit.id,session.orgId); logEvent(session.orgId,session.userId,'audit_deleted','audit',audit.id); return json(res,200,{ok:true}); }
+      const payload=decryptJson(audit);
+      return json(res,200,{id:audit.id,invoiceReference:audit.invoice_reference,currency:audit.currency,periodLabel:audit.period_label,summary:payload.summary,rows:payload.rows,createdAt:audit.created_at,expiresAt:audit.expires_at});
+    }
+    if (method==='GET' && exportMatch) {
+      const audit=db.prepare('SELECT * FROM audits WHERE id=? AND organisation_id=?').get(exportMatch[1],session.orgId);
+      if (!audit) return json(res,404,{error:'Audit not found'});
+      const payload=decryptJson(audit); const csv=downloadCsv(payload.rows);
+      res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="carrier-audit-${audit.id}.csv"`,'cache-control':'no-store','x-content-type-options':'nosniff'});
+      return res.end(csv);
+    }
+    if (method==='POST' && url.pathname==='/api/customer-invitations') {
+      requireRole(session,['owner']);
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can create new customer organisations'});
+      rateLimit(req,'customer-invite-create',20,60*60_000);
+      const body=await readJson(req);
+      const email=String(body.email||'').trim().toLowerCase();
+      const organisationName=String(body.organisationName||'').trim().replace(/\s+/g,' ').slice(0,120);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{error:'Enter a valid business email address'});
+      if (organisationName.length < 2) return json(res,400,{error:'Enter the customer organisation name'});
+      if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email)) return json(res,409,{error:'This email already has an account'});
+      const organisationId=uuid(), invitationId=uuid(), token=randomBytes(32).toString('base64url'), createdAt=nowIso();
+      const expiresAt=new Date(Date.now()+INVITE_TTL_HOURS*3600_000).toISOString();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(organisationId,organisationName,createdAt);
+        db.prepare(`INSERT INTO invitations(id,organisation_id,email,role,token_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)`)
+          .run(invitationId,organisationId,email,'owner',sha256(token),session.userId,createdAt,expiresAt);
+        logEvent(session.orgId,session.userId,'customer_organisation_invited','organisation',organisationId,{organisationName,email,invitationId});
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+      return json(res,201,{organisationId,organisationName,email,role:'owner',expiresAt,inviteUrl:`${APP_URL}/portal?invite=${encodeURIComponent(token)}`,notice:'A separate customer organisation has been created. Send this single-use owner invitation link to the customer.'});
+    }
+    if (method==='POST' && url.pathname==='/api/invitations') {
+      requireRole(session);
+      rateLimit(req,'invite-create',20,60*60_000);
+      const body=await readJson(req); const email=String(body.email||'').trim().toLowerCase(); const role=String(body.role||'member');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{error:'Enter a valid email address'});
+      if (!['admin','member','viewer'].includes(role)) return json(res,400,{error:'Invalid role'});
+      if (role === 'admin' && session.role !== 'owner') return json(res,403,{error:'Only the organisation owner can grant administrator access'});
+      if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email)) return json(res,409,{error:'This email already has an account'});
+      const outstanding=db.prepare(`SELECT id FROM invitations WHERE organisation_id=? AND email=? COLLATE NOCASE AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?`).get(session.orgId,email,nowIso());
+      if (outstanding) return json(res,409,{error:'An active invitation already exists for this email'});
+      const id=uuid(), token=randomBytes(32).toString('base64url'), createdAt=nowIso(), expiresAt=new Date(Date.now()+INVITE_TTL_HOURS*3600_000).toISOString();
+      db.prepare(`INSERT INTO invitations(id,organisation_id,email,role,token_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)`).run(id,session.orgId,email,role,sha256(token),session.userId,createdAt,expiresAt);
+      logEvent(session.orgId,session.userId,'invitation_created','invitation',id,{email,role});
+      return json(res,201,{id,email,role,expiresAt,inviteUrl:`${APP_URL}/portal?invite=${encodeURIComponent(token)}`,notice:'Copy this one-time invitation URL and send it to the invited person through your normal business email.'});
+    }
+    if (method==='GET' && url.pathname==='/api/invitations') {
+      requireRole(session);
+      const invites=db.prepare(`SELECT id,email,role,created_at,expires_at,accepted_at,revoked_at FROM invitations WHERE organisation_id=? ORDER BY created_at DESC LIMIT 100`).all(session.orgId);
+      return json(res,200,{invitations:invites});
+    }
+    const revokeInvite=url.pathname.match(/^\/api\/invitations\/([a-f0-9]+)$/);
+    if (method==='DELETE' && revokeInvite) {
+      requireRole(session);
+      const invite=db.prepare('SELECT id FROM invitations WHERE id=? AND organisation_id=?').get(revokeInvite[1],session.orgId);
+      if (!invite) return json(res,404,{error:'Invitation not found'});
+      db.prepare('UPDATE invitations SET revoked_at=? WHERE id=?').run(nowIso(),invite.id);
+      logEvent(session.orgId,session.userId,'invitation_revoked','invitation',invite.id);
+      return json(res,200,{ok:true});
+    }
+    if (method==='GET' && url.pathname==='/api/team') {
+      const members=db.prepare(`SELECT u.id,u.email,m.role,m.created_at FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.organisation_id=? ORDER BY m.created_at`).all(session.orgId);
+      return json(res,200,{members});
+    }
+    if (method==='GET' && url.pathname==='/api/audit-log') {
+      requireRole(session);
+      const events=db.prepare(`SELECT l.id,l.actor_user_id,u.email AS actor_email,l.action,l.resource_type,l.resource_id,l.metadata_json,l.created_at FROM audit_log l LEFT JOIN users u ON u.id=l.actor_user_id WHERE l.organisation_id=? ORDER BY l.created_at DESC LIMIT 200`).all(session.orgId);
+      return json(res,200,{events:events.map(e=>({...e,metadata:JSON.parse(e.metadata_json)}))});
+    }
+    return json(res,404,{error:'API route not found'});
+  }
+  return json(res,404,{error:'Not found'});
+}
+
+const server=http.createServer(async(req,res)=>{
+  try { await handle(req,res); }
+  catch(error) {
+    const status=Number(error.status)||500;
+    if (status>=500) console.error(JSON.stringify({level:'error',message:error.message,route:req.url,method:req.method}));
+    if (!res.headersSent) json(res,status,{error:status>=500?'The request could not be completed':error.message});
+    else res.destroy();
+  }
+});
+server.requestTimeout=60_000;
+server.headersTimeout=65_000;
+server.keepAliveTimeout=5_000;
+server.listen(PORT,'0.0.0.0',()=>console.log(`CarrierAudit customer workspace listening on port ${PORT}; database=${DB_PATH}`));
+for (const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>{ server.close(()=>{ db.close(); process.exit(0); }); setTimeout(()=>process.exit(1),10_000).unref(); });

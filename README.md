@@ -47,13 +47,10 @@ See [Customer onboarding](docs/CUSTOMER_ONBOARDING.md) and [Operations runbook](
 
 ## Local development
 
-Requires Node.js 22.13 or newer. Materialise the packed source before running locally:
+Requires Node.js 22.13 or newer. The application source is plain files in this repository.
 
 ```bash
-node -e "const fs=require('node:fs');const z=require('node:zlib');for(const [src,dst] of [['server.mjs.gz','server.mjs'],['mvp/portal.html.gz','mvp/portal.html'],['mvp/audit-engine.mjs.gz','mvp/audit-engine.mjs'],['tests/platform.integration.test.mjs.gz','tests/platform.integration.test.mjs']]){fs.writeFileSync(dst,z.gunzipSync(fs.readFileSync(src)))}"
 npm install
-node scripts/materialise-pilot-first-run.mjs
-node scripts/apply-pilot-bootstrap.mjs
 npm test
 npm run check
 npm start
