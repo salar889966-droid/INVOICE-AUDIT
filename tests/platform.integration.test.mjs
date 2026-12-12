@@ -261,7 +261,7 @@ test('self-registration stays pending until the platform owner approves it, then
 });
 
 test('sales page links to client login and registration, and portal offers both forms', async () => {
-  const sales = await request('/sales'); assert.match(sales.body, /href="\/portal"[^>]*>Client login/); assert.match(sales.body, /No account\? <a href="\/portal\?register=1">Register/);
+  const sales = await request('/sales'); assert.match(sales.body, /href="\/portal"[^>]*>Client portal/); assert.match(sales.body, /id="portalDlg"/); assert.match(sales.body, /Have no account\? <a href="#register"/); assert.doesNotMatch(sales.body, /No account\? <a href="\/portal/);
   assert.equal((sales.body.match(/class="cimg"/g) || []).length, 8);
   const portal = await request('/portal'); assert.match(portal.body, /id="registerForm"/); assert.match(portal.body, /Don't have an account\?/);
 });
