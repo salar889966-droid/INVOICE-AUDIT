@@ -315,7 +315,7 @@ header.site .brand,header.site nav.main a,header.site .btn,.noacct{white-space:n
 header.site .btn.login{background:var(--navy2);color:#fff;box-shadow:none}
 header.site .btn.login:hover{background:var(--blue)}
 .check{padding:0 0 20px;overflow:hidden}
-.check .cimg{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:cover;background:#0B2447;border-bottom:1px solid var(--line);margin-bottom:16px}
+.check .cimg{display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover;object-position:center;border-bottom:1px solid var(--line);margin-bottom:16px}
 .check strong,.check small{padding:0 20px}
 .check:hover .cimg{background:linear-gradient(180deg,#EAF6FA,#D5ECF3)}
 @media(max-width:1240px){.noacct{display:none}}
@@ -334,6 +334,14 @@ header.site .btn.login:hover{background:var(--blue)}
 #portalDlg .pd-msg{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#9B2C2C;font-size:14px}
 #portalDlg .pd-msg.ok{background:#E8F7F5;color:#0F5E57}
 .pd-close{position:absolute;top:10px;right:14px;border:0;background:none;font-size:30px;line-height:1;cursor:pointer;color:#5A6C80}
+.check.also{grid-column:span 3;display:flex;flex-direction:column;justify-content:center;background:#0B2447;border-color:#0B2447;padding:28px 30px;color:#fff}
+.check.also strong{padding:0;font-size:20px;color:#fff;margin-bottom:14px}
+.check.also ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.check.also li b{display:block;font:700 16px var(--display);color:#7DEFF2;margin-bottom:4px}
+.check.also li span{color:#B9CCE0;font-size:14px;line-height:1.45}
+.check.also .note{margin:22px 0 0;padding:0;font-size:12px;color:#8FA9C6}
+@media(max-width:1100px){.check.also{grid-column:1/-1}}
+@media(max-width:700px){.check.also ul{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -506,14 +514,14 @@ header.site .btn.login:hover{background:var(--blue)}
     <h2>What the audit checks</h2>
     <p class="sub">Eight billing checks. Deterministic rules from the CarrierAudit platform. Every exception shows the source rows and the rule that raised it.</p>
     <div class="checks">
-      <div class="check"><img class="cimg" src="/assets/check-1.webp" width="1200" height="720" loading="lazy" decoding="async" alt="Two copies of the same invoice, with the same shipment line billed twice"><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-2.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A parcel matched to its line on the shipment manifest"><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-3.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A cancelled parcel marked CANCELLED next to an invoice that still bills it"><strong>Cancelled shipment</strong><small>A cancelled shipment still has an invoice line.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-4.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A parcel on a scale reading 3.4 kg against a manifest weight of 2.0 kg"><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-5.webp" width="1200" height="720" loading="lazy" decoding="async" alt="Bars showing a billed total above the tariff line"><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-6.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A calculator showing a total that does not match the invoice lines"><strong>Invoice arithmetic</strong><small>Charge components do not sum to the line total.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-7.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A manifest shipment with no matching invoice line"><strong>Manifest shipment absent</strong><small>A manifest consignment has no corresponding invoice line.</small></div>
-      <div class="check"><img class="cimg" src="/assets/check-8.webp" width="1200" height="720" loading="lazy" decoding="async" alt="A price tag with a question mark for a surcharge code not in the tariff"><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></div>
+      <div class="check"><img class="cimg" src="/assets/photo-1.webp" width="648" height="651" loading="lazy" decoding="async" alt="An invoice page under a magnifying glass, with a duplicated freight charge stamped DUPLICATE"><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></div>
+      <div class="check"><img class="cimg" src="/assets/photo-5.webp" width="648" height="651" loading="lazy" decoding="async" alt="An invoice with invoice number, date and shipment number each ticked as matching"><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></div>
+      <div class="check"><img class="cimg" src="/assets/photo-3.webp" width="648" height="651" loading="lazy" decoding="async" alt="A parcel on an industrial scale, with the display showing billed weight above actual weight"><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></div>
+      <div class="check"><img class="cimg" src="/assets/photo-2.webp" width="648" height="651" loading="lazy" decoding="async" alt="An agreed contract rate card next to a higher billed invoice rate, marked as not equal"><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></div>
+      <div class="check"><img class="cimg" src="/assets/photo-4.webp" width="648" height="651" loading="lazy" decoding="async" alt="A surcharges checklist on a clipboard with one surcharge crossed out as not agreed"><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></div>
+      <div class="check also"><strong>Also checked on every invoice</strong>
+        <ul><li><b>Cancelled shipment</b><span>A cancelled shipment still has an invoice line.</span></li><li><b>Invoice arithmetic</b><span>Charge components do not sum to the line total.</span></li><li><b>Manifest shipment absent</b><span>A manifest consignment has no corresponding invoice line.</span></li></ul>
+        <p class="note">Images are illustrations. Figures shown in them are examples, not client data.</p></div>
     </div>
   </div>
 </section>
