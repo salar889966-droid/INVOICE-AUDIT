@@ -239,6 +239,17 @@ footer{background:var(--night);color:#8FA8C2;padding:40px 0;font-size:14px;borde
 footer a{color:var(--glow)}
 footer p{margin:6px 0}
 
+
+.demo-out{margin-top:30px;display:grid;gap:14px}
+.demo-sum{display:flex;flex-wrap:wrap;gap:10px 28px;color:#CFE0F1;font-size:15px}
+.demo-sum b{color:var(--glow);font:800 26px var(--display);margin-right:6px}
+.demo-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-left:4px solid var(--amber);border-radius:12px;padding:16px 18px;animation:rowin .5s both}
+.demo-row.high{border-left-color:var(--coral)}
+.demo-row.clean{border-left-color:var(--mint)}
+.demo-row b{color:#fff}
+.demo-row ul{margin:8px 0 0;padding-left:18px;color:#A9BDD3;font-size:14px}
+.demo-meta{color:#8FA8C2;font-size:13px;margin:0}
+@keyframes rowin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (max-width:980px){
  .hero-grid,.split,.est{grid-template-columns:1fr}
  .ledger{margin:0;max-width:none}
@@ -275,7 +286,7 @@ footer p{margin:6px 0}
 <header class="site">
   <div class="wrap">
     <a class="brand" href="https://operantlabs.io"><img src="/assets/logo.png" alt="Operant Labs logo" width="44" height="44"><span><b>OPERANT LABS</b><small>CARRIER INVOICE AUDIT</small></span></a>
-    <nav class="main" aria-label="Main"><a href="#how-it-works">How it works</a><a href="#report">Sample report</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#faq">FAQ</a></nav>
+    <nav class="main" aria-label="Main"><a href="#how-it-works">How it works</a><a href="#report">Sample report</a><a href="#demo">Live demo</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#faq">FAQ</a></nav>
     <a class="btn primary" href="#enquiry">Get a free sample</a>
   </div>
 </header>
@@ -380,6 +391,15 @@ footer p{margin:6px 0}
     </table></div>
     <p class="note">A flagged line is a potential discrepancy, not proof of an overcharge. Your team reviews it against the signed tariff, taxes and approved surcharges before raising anything with a carrier.</p>
     <p style="margin-top:26px"><a class="btn navy" href="#enquiry">Get this report on one of your invoices</a></p>
+  </div>
+</section>
+
+<section id="demo" class="dark">
+  <div class="wrap">
+    <h2>Run a sample audit now</h2>
+    <p class="sub">This runs the real audit rules on three synthetic invoice lines, right here. No file is uploaded and no customer data is used.</p>
+    <p style="margin-top:26px"><button class="btn primary" id="demoBtn" type="button">Run the sample audit</button></p>
+    <div id="demoOut" class="demo-out" aria-live="polite"></div>
   </div>
 </section>
 
@@ -626,6 +646,30 @@ if (reveal && 'IntersectionObserver' in window && !reduce) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { reveal.classList.add('in'); io.disconnect(); } }), { threshold: .25 });
   io.observe(reveal);
 } else if (reveal) { reveal.classList.add('in'); }
+
+const demoBtn = document.getElementById('demoBtn');
+if (demoBtn) demoBtn.addEventListener('click', async () => {
+  const out = document.getElementById('demoOut'); demoBtn.disabled = true; demoBtn.textContent = 'Auditing...';
+  out.replaceChildren();
+  const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  try {
+    const r = await fetch('/api/demo'); if (!r.ok) throw new Error('The demo is not available right now.');
+    const d = await r.json();
+    const sum = mk('div', null, 'demo-sum');
+    for (const [n, l] of [[d.rows.length, 'lines checked'], [d.rows.filter(r => r.flags.length).length, 'flagged'], [d.rows.filter(r => r.flags.some(f => f.severity === 'high')).length, 'with a high severity flag']]) { const x = mk('span'); x.append(mk('b', String(n)), document.createTextNode(l)); sum.append(x); }
+    out.append(sum);
+    for (const row of d.rows) {
+      const high = row.flags.some(f => f.severity === 'high');
+      const card = mk('div', null, 'demo-row' + (high ? ' high' : row.flags.length ? '' : ' clean'));
+      card.append(mk('b', row.invoiceNumber + ' · ' + row.shipmentId + ' · ' + row.service));
+      card.append(mk('p', 'Billed ' + row.billedTotal.toFixed(2) + ', tariff estimate ' + row.expectedTotal.toFixed(2) + ' (EUR, synthetic data)', 'demo-meta'));
+      const ul = mk('ul'); for (const f of row.flags) ul.append(mk('li', f.message)); if (!row.flags.length) ul.append(mk('li', 'No flags. Matches the tariff.'));
+      card.append(ul); out.append(card);
+    }
+    out.append(mk('p', 'A flag is a lead for your team to check against the signed tariff, not proof of an overcharge.', 'demo-meta'));
+  } catch (e) { out.append(mk('p', e.message || 'The demo failed. Please try again.', 'demo-meta')); }
+  demoBtn.disabled = false; demoBtn.textContent = 'Run it again';
+});
 </script>
 </body>
 </html>
