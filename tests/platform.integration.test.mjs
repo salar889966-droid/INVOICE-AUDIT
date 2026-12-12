@@ -231,3 +231,37 @@ test('platform owner can create, share, pay and void invoices; others cannot', a
   assert.equal((await request(`/api/invoices/${second.body.invoice.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'issued' }) }, owner)).response.status, 409);
   const list = await request('/api/invoices', {}, owner); assert.equal(list.body.invoices.length, 2);
 });
+
+test('self-registration stays pending until the platform owner approves it, then the user can sign in', async () => {
+  const reg = { fullName: 'Jane Buyer', company: 'Buyer Parcels Ltd', email: 'jane@buyer.example', password: 'A-long-password-2026' };
+  const bad = await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ ...reg, password: 'short' }) });
+  assert.equal(bad.response.status, 400);
+  const ok = await request('/api/auth/register', { method: 'POST', body: JSON.stringify(reg) });
+  assert.equal(ok.response.status, 202);
+  // same email again and an email that already has an account give the same answer
+  assert.equal((await request('/api/auth/register', { method: 'POST', body: JSON.stringify(reg) })).response.status, 202);
+  assert.equal((await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ ...reg, email: 'owner@example.test' }) })).response.status, 202);
+  // cannot sign in yet, and the message is specific only with the right password
+  const early = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: reg.email, password: reg.password }) });
+  assert.equal(early.response.status, 403); assert.match(early.body.error, /waiting for approval/);
+  const wrong = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: reg.email, password: 'not-the-password-1' }) });
+  assert.equal(wrong.response.status, 401);
+  // only the platform owner can list or decide
+  assert.equal((await request('/api/registrations', {}, other)).response.status, 403);
+  const list = await request('/api/registrations', {}, owner);
+  assert.equal(list.response.status, 200); assert.equal(list.body.registrations.length, 1);
+  const id = list.body.registrations[0].id;
+  assert.equal((await request(`/api/registrations/${id}/approve`, { method: 'POST', body: '{}' }, other)).response.status, 403);
+  const approved = await request(`/api/registrations/${id}/approve`, { method: 'POST', body: '{}' }, owner);
+  assert.equal(approved.response.status, 200); assert.equal(approved.body.status, 'approved');
+  assert.equal((await request(`/api/registrations/${id}/approve`, { method: 'POST', body: '{}' }, owner)).response.status, 404);
+  const session = await login(reg.email, reg.password);
+  assert.equal(session.organisation.name, 'Buyer Parcels Ltd'); assert.equal(session.user.role, 'owner'); assert.equal(session.user.platformAdmin, false);
+  assert.equal((await request('/api/registrations', {}, session)).response.status, 403);
+});
+
+test('sales page links to client login and registration, and portal offers both forms', async () => {
+  const sales = await request('/sales'); assert.match(sales.body, /href="\/portal"[^>]*>Client login/); assert.match(sales.body, /No account\? <a href="\/portal\?register=1">Register/);
+  assert.equal((sales.body.match(/class="cimg"/g) || []).length, 8);
+  const portal = await request('/portal'); assert.match(portal.body, /id="registerForm"/); assert.match(portal.body, /Don't have an account\?/);
+});

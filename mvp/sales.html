@@ -305,6 +305,21 @@ header.site .btn.primary:hover{box-shadow:inset 0 0 0 2px var(--teal);transform:
 .routes g circle[r]{fill:#1E8FA5}
 .hero .ledger{background:#0B2447;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 30px 70px rgba(18,59,103,.28),0 0 0 6px rgba(39,169,189,.08)}
 @media (max-width:980px){nav.main{display:none}}
+
+/* client access and check visuals */
+header.site .brand,header.site nav.main a,header.site .btn,.noacct{white-space:nowrap}
+.hdr-actions{display:flex;align-items:center;gap:14px}
+.noacct{font-size:14px;color:var(--muted);white-space:nowrap}
+.noacct a{color:var(--navy2);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.noacct a:hover{color:var(--teal)}
+header.site .btn.login{background:var(--navy2);color:#fff;box-shadow:none}
+header.site .btn.login:hover{background:var(--blue)}
+.check{padding:0 0 20px;overflow:hidden}
+.check .cimg{display:block;width:100%;height:auto;background:linear-gradient(180deg,#F1F8FB,#E3F1F6);border-bottom:1px solid var(--line);margin-bottom:16px}
+.check strong,.check small{padding:0 20px}
+.check:hover .cimg{background:linear-gradient(180deg,#EAF6FA,#D5ECF3)}
+@media(max-width:1240px){.noacct{display:none}}
+@media(max-width:560px){header.site .btn.primary{display:none}}
 </style>
 </head>
 <body>
@@ -312,8 +327,12 @@ header.site .btn.primary:hover{box-shadow:inset 0 0 0 2px var(--teal);transform:
 <header class="site">
   <div class="wrap">
     <a class="brand" href="https://operantlabs.io"><img src="/assets/logo.png" alt="Operant Labs logo" width="44" height="44"><span><b>OPERANT LABS</b><small>CARRIER INVOICE AUDIT</small></span></a>
-    <nav class="main" aria-label="Main"><a href="#how-it-works">How it works</a><a href="#report">Sample report</a><a href="#demo">Live demo</a><a href="#checks">What we check</a><a href="#estimator">Estimator</a><a href="#faq">FAQ</a></nav>
-    <a class="btn primary" href="#enquiry">Get a free sample</a>
+    <nav class="main" aria-label="Main"><a href="#how-it-works">How it works</a><a href="#report">Sample report</a><a href="#demo">Live demo</a><a href="#checks">What we check</a><a href="#faq">FAQ</a></nav>
+    <div class="hdr-actions">
+      <span class="noacct">No account? <a href="/portal?register=1">Register</a></span>
+      <a class="btn login" href="/portal">Client login</a>
+      <a class="btn primary" href="#enquiry">Get a free sample</a>
+    </div>
   </div>
 </header>
 
@@ -474,14 +493,14 @@ header.site .btn.primary:hover{box-shadow:inset 0 0 0 2px var(--teal);transform:
     <h2>What the audit checks</h2>
     <p class="sub">Eight billing checks. Deterministic rules from the CarrierAudit platform. Every exception shows the source rows and the rule that raised it.</p>
     <div class="checks">
-      <div class="check"><i></i><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></div>
-      <div class="check"><i></i><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></div>
-      <div class="check"><i></i><strong>Cancelled shipment</strong><small>A cancelled shipment still has an invoice line.</small></div>
-      <div class="check"><i></i><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></div>
-      <div class="check"><i></i><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></div>
-      <div class="check"><i></i><strong>Invoice arithmetic</strong><small>Charge components do not sum to the line total.</small></div>
-      <div class="check"><i></i><strong>Manifest shipment absent</strong><small>A manifest consignment has no corresponding invoice line.</small></div>
-      <div class="check"><i></i><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Duplicate reference illustration"><rect x="40" y="22" width="92" height="64" rx="8" fill="#fff" stroke="#9DB8D2" stroke-width="2"/><rect x="62" y="34" width="92" height="64" rx="8" fill="#fff" stroke="#27A9BD" stroke-width="2.5"/><path d="M76 54h50M76 68h34" stroke="#12396B" stroke-width="4" stroke-linecap="round"/><path d="M76 54h50M76 68h34" stroke="#9DB8D2" stroke-width="4" stroke-linecap="round" transform="translate(-22 -12)" opacity=".6"/><circle cx="160" cy="34" r="13" fill="#E5484D"/><path d="M154 34h12M160 28v12" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(45 160 34)"/></svg><strong>Duplicate reference</strong><small>Shipment appears more than once on an invoice.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Shipment matching illustration"><path d="M30 40l30-14 30 14v36l-30 14-30-14z" fill="#E7F6F8" stroke="#27A9BD" stroke-width="2.5" stroke-linejoin="round"/><path d="M30 40l30 14 30-14M60 54v36" fill="none" stroke="#27A9BD" stroke-width="2.5"/><path d="M96 58h28" stroke="#12396B" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/><rect x="128" y="28" width="70" height="60" rx="8" fill="#fff" stroke="#12396B" stroke-width="2.5"/><path d="M140 46h46M140 58h32M140 70h40" stroke="#9DB8D2" stroke-width="4" stroke-linecap="round"/><circle cx="196" cy="86" r="12" fill="#27A9BD"/><path d="M190 86l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Shipment matching</strong><small>Invoice reference is missing from the manifest.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Cancelled shipment illustration"><path d="M54 40l36-16 36 16v42l-36 16-36-16z" fill="#F3F6FA" stroke="#9DB8D2" stroke-width="2.5" stroke-linejoin="round"/><path d="M54 40l36 16 36-16M90 56v42" fill="none" stroke="#9DB8D2" stroke-width="2.5"/><g transform="rotate(-14 150 62)"><rect x="112" y="44" width="84" height="34" rx="6" fill="none" stroke="#E5484D" stroke-width="3.5"/><path d="M124 61h60" stroke="#E5484D" stroke-width="3.5" stroke-linecap="round" opacity="0"/><text x="154" y="68" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="17" fill="#E5484D" letter-spacing="2">VOID</text></g></svg><strong>Cancelled shipment</strong><small>A cancelled shipment still has an invoice line.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Weight difference illustration"><path d="M40 88h160" stroke="#12396B" stroke-width="3" stroke-linecap="round"/><path d="M120 88V34" stroke="#12396B" stroke-width="3"/><path d="M60 40l120-8" stroke="#12396B" stroke-width="3" stroke-linecap="round"/><circle cx="120" cy="36" r="6" fill="#27A9BD"/><path d="M60 40l-16 30h32zM180 32l-16 30h32z" fill="#E7F6F8" stroke="#27A9BD" stroke-width="2.5" stroke-linejoin="round"/><text x="60" y="62" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="11" fill="#12396B">2.0kg</text><text x="180" y="54" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="11" fill="#E5484D">3.4kg</text></svg><strong>Weight difference</strong><small>Billed weight materially exceeds manifest weight.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Tariff variance illustration"><path d="M34 92h172" stroke="#9DB8D2" stroke-width="2"/><rect x="52" y="52" width="34" height="40" rx="5" fill="#9DB8D2"/><rect x="104" y="30" width="34" height="62" rx="5" fill="#27A9BD"/><rect x="156" y="22" width="34" height="70" rx="5" fill="#12396B"/><path d="M104 30h34" stroke="#E5484D" stroke-width="3"/><path d="M156 40l34 0" stroke="#E5484D" stroke-width="3" stroke-dasharray="4 4"/><path d="M200 22v18" stroke="#E5484D" stroke-width="3" stroke-linecap="round"/><path d="M196 34l4 6 4-6" stroke="#E5484D" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Tariff variance</strong><small>Billed total differs from the tariff estimate.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Invoice arithmetic illustration"><rect x="68" y="14" width="104" height="90" rx="12" fill="#fff" stroke="#12396B" stroke-width="2.5"/><rect x="80" y="26" width="80" height="22" rx="6" fill="#E7F6F8" stroke="#27A9BD" stroke-width="2"/><text x="154" y="43" text-anchor="end" font-family="Inter,sans-serif" font-weight="700" font-size="14" fill="#12396B">10.40</text><g fill="#9DB8D2"><rect x="80" y="58" width="22" height="14" rx="4"/><rect x="109" y="58" width="22" height="14" rx="4"/><rect x="138" y="58" width="22" height="14" rx="4"/><rect x="80" y="80" width="22" height="14" rx="4"/><rect x="109" y="80" width="22" height="14" rx="4"/></g><rect x="138" y="80" width="22" height="14" rx="4" fill="#E5484D"/></svg><strong>Invoice arithmetic</strong><small>Charge components do not sum to the line total.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Manifest shipment absent illustration"><rect x="30" y="24" width="180" height="22" rx="6" fill="#fff" stroke="#9DB8D2" stroke-width="2"/><rect x="30" y="52" width="180" height="22" rx="6" fill="none" stroke="#E5484D" stroke-width="2.5" stroke-dasharray="6 5"/><rect x="30" y="80" width="180" height="22" rx="6" fill="#fff" stroke="#9DB8D2" stroke-width="2"/><path d="M42 35h60M42 91h72" stroke="#9DB8D2" stroke-width="4" stroke-linecap="round"/><text x="120" y="68" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="12" fill="#E5484D">no invoice line</text></svg><strong>Manifest shipment absent</strong><small>A manifest consignment has no corresponding invoice line.</small></div>
+      <div class="check"><svg class="cimg" viewBox="0 0 240 118" role="img" aria-label="Unknown surcharge illustration"><path d="M40 60l34-34h86a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H74z" fill="#E7F6F8" stroke="#27A9BD" stroke-width="2.5" stroke-linejoin="round"/><circle cx="72" cy="60" r="6" fill="#fff" stroke="#27A9BD" stroke-width="2.5"/><text x="128" y="74" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="38" fill="#12396B">?</text><text x="170" y="100" font-family="Inter,sans-serif" font-weight="700" font-size="11" fill="#E5484D">XQ7</text></svg><strong>Unknown surcharge</strong><small>Surcharge code has no mapping in your tariff.</small></div>
     </div>
   </div>
 </section>
