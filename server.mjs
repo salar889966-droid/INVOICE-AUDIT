@@ -79,6 +79,17 @@ db.exec(`
     created_at TEXT NOT NULL,
     PRIMARY KEY (organisation_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS registrations (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    full_name TEXT NOT NULL,
+    company TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
+    created_at TEXT NOT NULL,
+    decided_at TEXT
+  );
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     csrf_hash TEXT NOT NULL,
@@ -548,6 +559,10 @@ async function handle(req, res) {
     const body = await readJson(req); const email = String(body.email || '').trim().toLowerCase(); const password = String(body.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 1 || password.length > 256) return json(res,400,{error:'Enter a valid email and password'});
     const user = db.prepare('SELECT id,email,password_hash,password_salt,status,is_platform_admin FROM users WHERE email=? COLLATE NOCASE').get(email);
+    if (!user) {
+      const reg = db.prepare("SELECT password_hash,password_salt,status FROM registrations WHERE email=? COLLATE NOCASE").get(email);
+      if (reg && reg.status === 'pending' && passwordMatches(password,reg.password_salt,reg.password_hash)) return json(res,403,{error:'Your registration is waiting for approval. We will contact you at this email address once your workspace is ready.'});
+    }
     if (!user || user.status !== 'active' || !passwordMatches(password,user.password_salt,user.password_hash)) return json(res,401,{error:'Email or password is incorrect'});
     const memberships = db.prepare(`SELECT m.organisation_id,m.role,o.name FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=? ORDER BY o.created_at LIMIT 1`).get(user.id);
     if (!memberships) return json(res,403,{error:'No active organisation membership. Contact your organisation administrator.'});
@@ -594,6 +609,25 @@ async function handle(req, res) {
   }
 
   // All organisation routes below require a live session. Mutating routes additionally require a CSRF token.
+  if (method === 'POST' && url.pathname === '/api/auth/register') {
+    rateLimit(req,'register',5,60*60_000);
+    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const fullName = String(body.fullName || '').trim().replace(/\s+/g,' ').slice(0,80);
+    const company = String(body.company || '').trim().replace(/\s+/g,' ').slice(0,120);
+    const password = String(body.password || '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json(res,400,{error:'Enter a valid business email address'});
+    if (fullName.length < 2) return json(res,400,{error:'Enter your full name'});
+    if (company.length < 2) return json(res,400,{error:'Enter your company name'});
+    if (password.length < 12 || password.length > 256) return json(res,400,{error:'Use a password of at least 12 characters'});
+    const taken = db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email) || db.prepare('SELECT id FROM registrations WHERE email=? COLLATE NOCASE').get(email);
+    if (!taken) {
+      const creds = hashPassword(password);
+      db.prepare('INSERT INTO registrations(id,email,full_name,company,password_hash,password_salt,status,created_at) VALUES(?,?,?,?,?,?,?,?)').run(uuid(),email,fullName,company,creds.hash,creds.salt,'pending',nowIso());
+    }
+    return json(res,202,{message:'Thank you. Your registration has been received. We review every new workspace and will contact you at this email address once it is ready. Until then you cannot sign in.'});
+  }
   if (method === 'POST' && url.pathname === '/api/enquiries') {
     rateLimit(req,'sales-enquiry',12,60*60_000);
     const origin = String(req.headers.origin || '');
@@ -765,6 +799,35 @@ async function handle(req, res) {
         return json(res,200,{invoice:invoiceSummary(invoiceFromRow(db.prepare('SELECT * FROM invoices WHERE id=?').get(row.id)))});
       }
       return json(res,404,{error:'Not found'});
+    }
+    if (method==='GET' && url.pathname==='/api/registrations') {
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can view registrations'});
+      return json(res,200,{registrations:db.prepare("SELECT id,email,full_name AS fullName,company,status,created_at AS createdAt FROM registrations WHERE status='pending' ORDER BY created_at DESC LIMIT 200").all()});
+    }
+    const regAction = method==='POST' ? url.pathname.match(/^\/api\/registrations\/([0-9a-f-]{16,64})\/(approve|reject)$/) : null;
+    if (regAction) {
+      requireRole(session,['owner']);
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can decide registrations'});
+      const reg = db.prepare("SELECT * FROM registrations WHERE id=? AND status='pending'").get(regAction[1]);
+      if (!reg) return json(res,404,{error:'Registration not found or already decided'});
+      const decidedAt = nowIso();
+      if (regAction[2]==='reject') {
+        db.prepare("UPDATE registrations SET status='rejected',decided_at=? WHERE id=?").run(decidedAt,reg.id);
+        logEvent(session.orgId,session.userId,'registration_rejected','registration',reg.id,{email:reg.email});
+        return json(res,200,{status:'rejected'});
+      }
+      if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(reg.email)) return json(res,409,{error:'This email already has an account'});
+      const orgId=uuid(), userId=uuid();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,reg.company,decidedAt);
+        db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at) VALUES(?,?,?,?,?,0,?)').run(userId,reg.email,reg.password_hash,reg.password_salt,'active',decidedAt);
+        db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',decidedAt);
+        db.prepare("UPDATE registrations SET status='approved',decided_at=? WHERE id=?").run(decidedAt,reg.id);
+        logEvent(session.orgId,session.userId,'registration_approved','organisation',orgId,{email:reg.email,company:reg.company});
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+      return json(res,200,{status:'approved',organisationId:orgId,email:reg.email});
     }
     if (method==='GET' && url.pathname==='/api/enquiries') {
       if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can view sales enquiries'});
