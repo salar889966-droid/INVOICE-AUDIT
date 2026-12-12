@@ -7,6 +7,6 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN mkdir -p /data
 COPY mvp ./mvp
-COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs ./
+COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs backup.mjs ./
 EXPOSE 3000
 CMD ["node","server.mjs"]
