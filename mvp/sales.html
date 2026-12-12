@@ -26,7 +26,7 @@
 @font-face{font-family:"Bricolage";src:url(/assets/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"InterV";src:url(/assets/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
- --night:#06152B;--navy:#0B2447;--navy2:#123B67;--blue:#1E4D8C;--teal:#27A9BD;--glow:#5CE1E6;
+ --night:#0B2447;--navy:#0B2447;--navy2:#123B67;--blue:#1E4D8C;--teal:#27A9BD;--glow:#5CE1E6;
  --mint:#3DD9A0;--coral:#FF6B5E;--amber:#FFB547;
  --paper:#F2F7FB;--white:#fff;--ink:#0B1F38;--muted:#566579;--line:#DCE6F0;
  --display:"Bricolage",ui-sans-serif,system-ui,sans-serif;--body:"InterV",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -279,6 +279,32 @@ footer p{margin:6px 0}
  .reveal-rows tbody tr{opacity:1;transform:none}
  .lg-beam{display:none}
 }
+
+/* light theme: the earlier look (pale hero, navy text) with the motion kept */
+header.site{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);color:var(--ink)}
+.brand{color:var(--ink)}.brand small{color:var(--teal)}
+.brand img{background:#fff;border:1px solid var(--line)}
+nav.main a{color:#2B4466}nav.main a:hover{color:var(--teal)}
+header.site .btn.primary{background:#fff;color:var(--navy2);box-shadow:inset 0 0 0 2px #BFE3EA}
+header.site .btn.primary:hover{box-shadow:inset 0 0 0 2px var(--teal);transform:none}
+.hero{background:radial-gradient(1000px 520px at 80% 30%,#D3EDF5 0%,transparent 62%),radial-gradient(700px 420px at 0% 100%,#E4EFFA 0%,transparent 60%),#F4F9FC;color:var(--ink)}
+.hero h1{color:#12396B}
+.hero h1 em{background:linear-gradient(100deg,#1E8FA5,#27A9BD 60%,#1E4D8C);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lede{color:#4B5E73}
+.hero .fine{color:#5A6B80}.hero .fine b{color:var(--navy)}
+.hero .pill{background:#E1F3F7;border-color:#BFE3EA;color:#0E6F80;font-weight:700}
+.hero .pill i{background:#1E8FA5}
+.hero .btn.primary{background:var(--navy2);color:#fff;box-shadow:0 10px 26px rgba(18,59,103,.3)}
+.hero .btn.primary:hover{background:var(--blue);box-shadow:0 14px 32px rgba(18,59,103,.38)}
+.hero .btn.line{color:var(--navy2);box-shadow:inset 0 0 0 2px #BFD3E6;background:#fff}
+.hero .btn.line:hover{color:var(--navy2);box-shadow:inset 0 0 0 2px var(--teal)}
+.hero .stats{border-top:1px solid #D4E2EE}
+.hero .stats b{color:#12396B}.hero .stats span{color:#5A6B80}
+.routes .lane{stroke:rgba(30,77,140,.28)}
+.routes .node{fill:#1E8FA5}.routes .ring{stroke:#1E8FA5}
+.routes g circle[r]{fill:#1E8FA5}
+.hero .ledger{background:#0B2447;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 30px 70px rgba(18,59,103,.28),0 0 0 6px rgba(39,169,189,.08)}
+@media (max-width:980px){nav.main{display:none}}
 </style>
 </head>
 <body>
@@ -292,7 +318,7 @@ footer p{margin:6px 0}
 </header>
 
 <main>
-<section class="hero dark" id="top">
+<section class="hero" id="top">
   <svg class="routes" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <defs><path id="r1" d="M-20 130 C300 90 520 300 1030 380"/><path id="r2" d="M-20 330 C260 330 560 380 1030 385"/><path id="r3" d="M-20 620 C320 650 640 450 1030 390"/><path id="r4" d="M400 -20 C560 160 800 260 1030 372"/><path id="r5" d="M700 780 C760 600 900 470 1030 395"/></defs>
     <use href="#r1" class="lane"/><use href="#r2" class="lane"/><use href="#r3" class="lane"/><use href="#r4" class="lane"/><use href="#r5" class="lane"/>
