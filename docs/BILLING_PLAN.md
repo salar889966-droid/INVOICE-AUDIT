@@ -42,7 +42,7 @@ Existing tables get one new column: `users.email_verified_at TEXT` (NULL means u
 
 New tables:
 - `email_verifications(id, user_id or registration_id, token_hash, purpose, created_at, expires_at, used_at)`. Tokens are 32 random bytes, stored hashed (SHA-256), single use, 24 hour expiry. Resend is rate limited and invalidates earlier tokens.
-- `email_outbox(id, to_email, template, payload_json, status, attempts, last_error, created_at, sent_at)`. Sending is queued and retried so a mail outage never breaks a request. Bodies never contain secrets.
+- `email_log(id, to_email, template, status, error, created_at)`. Every send attempt is recorded. A mail failure never breaks a request, and the user can ask for a new link. Tokens are never stored in plain text, so messages are sent inline rather than queued.
 - `plans(id, code UNIQUE, name, description, amount_minor, currency, interval ('month','year'), trial_days, active, created_at, updated_at)`. No prices in code.
 - `subscriptions(id, organisation_id, plan_id, status ('incomplete','trialing','active','past_due','cancel_requested','cancelled'), start_date, current_period_start, current_period_end, renewal_date, cancel_requested_at, cancelled_at, provider_config_id, provider_subscription_ref, created_at)`.
 - `billing_invoices(id, invoice_id REFERENCES invoices, subscription_id, period_start, period_end, payment_status ('unpaid','pending','paid','failed','refunded','disputed'), pay_token_hash, created_at)`. This extends `invoices` without rebuilding it, so the existing `issued/paid/void` constraint is untouched. The existing `invoices.status` is set to `paid` only when a confirmed payment is recorded.
@@ -116,7 +116,7 @@ Two cautions:
 | Stage | Branch | Delivers | Main new tests |
 |---|---|---|---|
 | A | `claude/billing-stage-a` | This document | none |
-| B | `claude/billing-email` | Migration, verification tokens, resend, outbox, SMTP sender, activation email, login guard | token single use, expiry, resend invalidates old, unverified blocked, no secrets in logs |
+| B | `claude/billing-email` | Migration, verification tokens, resend, email log, SMTP sender, activation email, billing guard | token single use, expiry, resend invalidates old, unverified blocked, no secrets in logs |
 | C | `claude/billing-plans` | Plans, subscriptions, renewal and cancel logic, admin plan screen | plan CRUD and roles, lifecycle transitions, no hardcoded prices |
 | D | `claude/billing-pdf-qr` | PDF generation, per-invoice QR, download routes, invoice email | PDF contains required fields and the true status, QR decodes to the pay URL, token tamper rejected |
 | E | `claude/billing-adapter` | Adapter interface, fake adapter, encrypted provider configs, pay landing page, first real adapter in sandbox only | adapter contract tests, credentials encrypted at rest, multi-config isolation |

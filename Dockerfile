@@ -5,8 +5,9 @@ ENV NODE_ENV=production \
     DATA_DIR=/data
 WORKDIR /app
 COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 RUN mkdir -p /data
 COPY mvp ./mvp
-COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs backup.mjs ./
+COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs backup.mjs mail.mjs ./
 EXPOSE 3000
 CMD ["node","server.mjs"]

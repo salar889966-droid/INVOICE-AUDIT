@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Confirm your email | Carrier Invoice Audit</title>
+<style>@font-face{font-family:Inter;src:url(/assets/inter.woff2);font-weight:100 900}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F1F6FA;font-family:Inter,system-ui,sans-serif;color:#12294A}.card{background:#fff;border:1px solid #DCE6EF;border-radius:20px;padding:36px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(11,36,71,.12);text-align:center}h1{margin:0 0 10px;font-size:26px;color:#12396B}p{color:#5A6C80;line-height:1.5}button,a.btn{display:inline-block;margin-top:14px;border:0;border-radius:999px;background:#12396B;color:#fff;padding:13px 26px;font:700 15px Inter,sans-serif;cursor:pointer;text-decoration:none}button:disabled{opacity:.5}.ok{color:#0F5E57}.err{color:#9B2C2C}</style></head>
+<body><main class="card"><h1 id="t">Confirm your email address</h1><p id="m">Press the button to confirm this email address for Carrier Invoice Audit.</p><button id="go" type="button">Confirm my email</button></main>
+<script>
+(function(){var token=new URLSearchParams(location.search).get('token')||'';var m=document.getElementById('m'),b=document.getElementById('go'),t=document.getElementById('t');
+if(!token){m.textContent='This link is incomplete. Open the link from your email again.';m.className='err';b.hidden=true;return;}
+history.replaceState({},'',location.pathname);
+b.addEventListener('click',function(){b.disabled=true;fetch('/api/auth/verify-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Something went wrong');return j})}).then(function(j){t.textContent='Email confirmed';m.textContent=j.message;m.className='ok';b.hidden=true;}).catch(function(e){m.textContent=e.message;m.className='err';b.disabled=false;});});
+})();
+</script></body></html>
