@@ -285,7 +285,7 @@ db.exec(`
 // Seller details shown on invoices. Bank details are supplied per currency through Railway variables, never stored in code.
 const envText = value => String(value || '').replace(/\\n/g, '\n').trim();
 const COMPANY = {
-  name: process.env.COMPANY_NAME || 'Operant Labs International Ltd',
+  name: process.env.COMPANY_NAME || 'Operant Labs Internationnal Limited',
   address: envText(process.env.COMPANY_ADDRESS) || 'Office 1212, 182 to 184 High Street, North Area 1/1\nEast Ham, London\nUnited Kingdom',
   email: process.env.INVOICE_EMAIL || 'billing@operantlabs.io',
   number: process.env.COMPANY_NUMBER || '',
