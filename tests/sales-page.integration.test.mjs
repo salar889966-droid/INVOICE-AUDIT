@@ -48,6 +48,10 @@ test('sales page, SVG assets and enquiry API work on the full platform server', 
   }
   assert.equal(ready, true, 'platform server should become healthy');
 
+  const rootPage = await fetch(`${base}/`);
+  assert.equal(rootPage.status, 200);
+  assert.match(await rootPage.text(), /Carrier Invoice Audit/, 'the root domain should serve the public sales page');
+
   const page = await fetch(`${base}/sales`);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Carrier Invoice Audit/);
