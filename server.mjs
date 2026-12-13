@@ -9,6 +9,7 @@ import {
 } from 'node:crypto';
 import { parseCsv, runAudit, downloadCsv, checkColumns, CURRENCIES, WEIGHT_UNITS } from './mvp/audit-engine.mjs';
 import { storeEnquiry, listEnquiries } from './enquiries.mjs';
+import { mailConfigured, sendMail, verificationEmail, activationEmail } from './mail.mjs';
 import { buildInvoice, invoiceNumber, invoiceToken, tokenMatches, renderInvoiceHtml, isoDate } from './invoices.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -152,6 +153,31 @@ db.exec(`
 // Forward-compatible additive migration for previously created pilot databases.
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
 if (!userColumns.includes('is_platform_admin')) db.exec('ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0');
+if (!userColumns.includes('email_verified_at')) {
+  db.exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+  db.exec('UPDATE users SET email_verified_at=created_at WHERE email_verified_at IS NULL'); // accounts that exist were created by the platform owner or an invitation
+}
+const registrationColumns = db.prepare('PRAGMA table_info(registrations)').all().map(column => column.name);
+if (!registrationColumns.includes('email_verified_at')) db.exec('ALTER TABLE registrations ADD COLUMN email_verified_at TEXT');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS email_verifications (
+    id TEXT PRIMARY KEY,
+    registration_id TEXT NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    revoked_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS email_log (
+    id TEXT PRIMARY KEY,
+    to_email TEXT NOT NULL,
+    template TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('sent','failed')),
+    error TEXT,
+    created_at TEXT NOT NULL
+  );
+`);
 // Pilot databases created before multi-currency support have CHECK(currency = 'EUR') on audits. SQLite cannot alter a CHECK,
 // so rebuild the table once, keeping every row, and add the weight_unit column.
 const auditsDefinition = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='audits'").get()?.sql || '';
@@ -229,6 +255,30 @@ const bankDetailsFor = currency => envText(process.env[`BANK_DETAILS_${currency}
 const nowIso = () => new Date().toISOString();
 const uuid = () => randomBytes(16).toString('hex');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const VERIFY_TTL_HOURS = Math.min(72, Math.max(1, Number(process.env.EMAIL_VERIFY_TTL_HOURS || 24)));
+const VERIFY_RESEND_COOLDOWN_MS = Math.max(0, Number(process.env.VERIFY_RESEND_COOLDOWN_SECONDS ?? 60)) * 1000;
+async function deliverEmail(to, template, content) {
+  const id = randomBytes(16).toString('hex');
+  try {
+    await sendMail({ to, ...content });
+    db.prepare("INSERT INTO email_log(id,to_email,template,status,error,created_at) VALUES(?,?,?, 'sent',NULL,?)").run(id,to,template,new Date().toISOString());
+    return true;
+  } catch (error) {
+    db.prepare("INSERT INTO email_log(id,to_email,template,status,error,created_at) VALUES(?,?,?, 'failed',?,?)").run(id,to,template,String(error?.code || error?.message || 'send failed').slice(0,120),new Date().toISOString());
+    console.warn(JSON.stringify({ level: 'warn', event: 'email_send_failed', template }));
+    return false;
+  }
+}
+/** Revoke earlier links, store a hashed single-use token and email the link. */
+async function issueVerification(reg) {
+  const now = new Date().toISOString();
+  db.prepare('UPDATE email_verifications SET revoked_at=? WHERE registration_id=? AND used_at IS NULL AND revoked_at IS NULL').run(now,reg.id);
+  const token = randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO email_verifications(id,registration_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)')
+    .run(randomBytes(16).toString('hex'),reg.id,sha256(token),now,new Date(Date.now()+VERIFY_TTL_HOURS*3600_000).toISOString());
+  const url = `${APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
+  return deliverEmail(reg.email,'verification',verificationEmail({ name: reg.full_name, url, hours: VERIFY_TTL_HOURS }));
+}
 const json = (res, status, data, headers = {}) => {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -298,14 +348,14 @@ function createSession(userId) {
 function getSession(req) {
   const token = cookieValue(req, COOKIE_NAME);
   if (!token || token.length > 256) return null;
-  const row = db.prepare(`SELECT s.token_hash,s.csrf_hash,s.expires_at,u.id AS user_id,u.email,u.status,u.is_platform_admin,
+  const row = db.prepare(`SELECT s.token_hash,s.csrf_hash,s.expires_at,u.id AS user_id,u.email,u.status,u.is_platform_admin,u.email_verified_at,
       m.organisation_id,m.role,o.name AS organisation_name
     FROM sessions s JOIN users u ON u.id=s.user_id
     JOIN memberships m ON m.user_id=u.id JOIN organisations o ON o.id=m.organisation_id
     WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' LIMIT 1`).get(sha256(token), nowIso());
   if (!row) return null;
   db.prepare('UPDATE sessions SET last_seen_at=? WHERE token_hash=?').run(nowIso(), row.token_hash);
-  return { tokenHash: row.token_hash, csrfHash: row.csrf_hash, userId: row.user_id, email: row.email, orgId: row.organisation_id, orgName: row.organisation_name, role: row.role, platformAdmin: Boolean(row.is_platform_admin) };
+  return { tokenHash: row.token_hash, csrfHash: row.csrf_hash, userId: row.user_id, email: row.email, orgId: row.organisation_id, orgName: row.organisation_name, role: row.role, platformAdmin: Boolean(row.is_platform_admin), emailVerified: Boolean(row.email_verified_at) };
 }
 function requireCsrf(req, session) {
   const token = String(req.headers['x-csrf-token'] || '');
@@ -344,7 +394,7 @@ function bootstrapAdmin() {
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,orgName,createdAt);
-      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at) VALUES(?,?,?,?,?,1,?,?)').run(userId,email,creds.hash,creds.salt,'active',createdAt,createdAt);
+      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at,email_verified_at) VALUES(?,?,?,?,?,1,?,?,?)').run(userId,email,creds.hash,creds.salt,'active',createdAt,createdAt,createdAt);
       db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',createdAt);
       logEvent(orgId,userId,'bootstrap_owner_created','user',userId,{email,method:'environment'});
       db.exec('COMMIT');
@@ -516,6 +566,11 @@ async function handle(req, res) {
     });
     return res.end(body);
   }
+  if (method === 'GET' && url.pathname === '/verify-email') {
+    const body = await readFile(join(ROOT,'mvp','verify.html'));
+    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"});
+    return res.end(body);
+  }
   if (method === 'GET' && url.pathname === '/api/config') return json(res,200,{service:'CarrierAudit',workspaceMode:'invite-only',calculationCurrency:'EUR',supportedCurrencies:Object.keys(CURRENCIES),supportedWeightUnits:WEIGHT_UNITS,supportedImports:['CSV'],maxUploadBytes:MAX_BODY_BYTES,auditRetentionDays:RETENTION_DAYS,features:['organisation-workspaces','role-based-access','persistent-audits','encrypted-audit-payloads','audit-log','single-use-team-invites','csv-export'],notices:['Potential discrepancies require human review','No native carrier APIs are connected','XLSX and PDF imports are not yet enabled']});
   if (method === 'GET' && url.pathname === '/api/demo') {
     const invoices = csvRows(`invoice_number,invoice_date,shipment_id,service,billed_weight_kg,base_charge_eur,fuel_surcharge_eur,remote_surcharge_eur,other_surcharge_eur,total_charge_eur\nDEMO-1,2026-11-01,SHP-1,STANDARD,1.20,6.00,1.20,0,0,7.20\nDEMO-1,2026-11-01,SHP-2,STANDARD,4.20,8.50,1.70,0,0,10.20\nDEMO-1,2026-11-01,SHP-3,EXPRESS,3.00,12.30,2.21,4.50,0,19.01`);
@@ -544,7 +599,7 @@ async function handle(req, res) {
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,setup.organisation_name,createdAt);
-      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at) VALUES(?,?,?,?,?,1,?,?)').run(userId,setup.email,creds.hash,creds.salt,'active',createdAt,createdAt);
+      db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,last_login_at,email_verified_at) VALUES(?,?,?,?,?,1,?,?,?)').run(userId,setup.email,creds.hash,creds.salt,'active',createdAt,createdAt,createdAt);
       db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',createdAt);
       db.prepare('UPDATE bootstrap_setups SET used_at=? WHERE id=? AND used_at IS NULL').run(createdAt,setup.id);
       logEvent(orgId,userId,'bootstrap_owner_created','user',userId,{email:setup.email,method:'one_time_setup_link'});
@@ -560,8 +615,8 @@ async function handle(req, res) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 1 || password.length > 256) return json(res,400,{error:'Enter a valid email and password'});
     const user = db.prepare('SELECT id,email,password_hash,password_salt,status,is_platform_admin FROM users WHERE email=? COLLATE NOCASE').get(email);
     if (!user) {
-      const reg = db.prepare("SELECT password_hash,password_salt,status FROM registrations WHERE email=? COLLATE NOCASE").get(email);
-      if (reg && reg.status === 'pending' && passwordMatches(password,reg.password_salt,reg.password_hash)) return json(res,403,{error:'Your registration is waiting for approval. We will contact you at this email address once your workspace is ready.'});
+      const reg = db.prepare("SELECT password_hash,password_salt,status,email_verified_at FROM registrations WHERE email=? COLLATE NOCASE").get(email);
+      if (reg && reg.status === 'pending' && passwordMatches(password,reg.password_salt,reg.password_hash)) return json(res,403,{error: mailConfigured() && !reg.email_verified_at ? 'Confirm your email address first. Open the link we emailed you, or register again to receive a new one.' : 'Your registration is waiting for approval. We will contact you at this email address once your workspace is ready.'});
     }
     if (!user || user.status !== 'active' || !passwordMatches(password,user.password_salt,user.password_hash)) return json(res,401,{error:'Email or password is incorrect'});
     const memberships = db.prepare(`SELECT m.organisation_id,m.role,o.name FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=? ORDER BY o.created_at LIMIT 1`).get(user.id);
@@ -579,7 +634,7 @@ async function handle(req, res) {
   if (method === 'GET' && url.pathname === '/api/auth/me') {
     const session = getSession(req); if (!session) return json(res,401,{authenticated:false});
     const csrfToken = cookieValue(req,CSRF_COOKIE_NAME);
-    return json(res,200,{authenticated:true,user:{id:session.userId,email:session.email,role:session.role,platformAdmin:session.platformAdmin},organisation:{id:session.orgId,name:session.orgName},csrfToken});
+    return json(res,200,{authenticated:true,user:{id:session.userId,email:session.email,role:session.role,platformAdmin:session.platformAdmin,emailVerified:session.emailVerified},organisation:{id:session.orgId,name:session.orgName},csrfToken});
   }
   if (method === 'GET' && url.pathname === '/api/invites/inspect') {
     const token = String(url.searchParams.get('token') || ''); if (token.length < 30 || token.length > 256) return json(res,400,{error:'Invalid invitation link'});
@@ -598,7 +653,7 @@ async function handle(req, res) {
     const userId=uuid(), createdAt=nowIso(), creds=hashPassword(password);
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.prepare(`INSERT INTO users(id,email,password_hash,password_salt,status,created_at) VALUES(?,?,?,?, 'active',?)`).run(userId,invite.email,creds.hash,creds.salt,createdAt);
+      db.prepare(`INSERT INTO users(id,email,password_hash,password_salt,status,created_at,email_verified_at) VALUES(?,?,?,?, 'active',?,?)`).run(userId,invite.email,creds.hash,creds.salt,createdAt,createdAt);
       db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(invite.organisation_id,userId,invite.role,createdAt);
       db.prepare('UPDATE invitations SET accepted_at=? WHERE id=?').run(createdAt,invite.id);
       logEvent(invite.organisation_id,userId,'invitation_accepted','invitation',invite.id,{email:invite.email,role:invite.role});
@@ -609,6 +664,36 @@ async function handle(req, res) {
   }
 
   // All organisation routes below require a live session. Mutating routes additionally require a CSRF token.
+  if (method === 'POST' && url.pathname === '/api/auth/verify-email') {
+    rateLimit(req,'verify-email',20,15*60_000);
+    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req); const token = String(body.token || '');
+    const bad = () => json(res,400,{error:'This confirmation link is invalid, expired or already used. Request a new one from the registration form.'});
+    if (token.length < 30 || token.length > 256) return bad();
+    const row = db.prepare('SELECT id,registration_id FROM email_verifications WHERE token_hash=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?').get(sha256(token),nowIso());
+    if (!row) return bad();
+    const now = nowIso();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('UPDATE email_verifications SET used_at=? WHERE id=? AND used_at IS NULL').run(now,row.id);
+      db.prepare('UPDATE registrations SET email_verified_at=COALESCE(email_verified_at,?) WHERE id=?').run(now,row.registration_id);
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+    return json(res,200,{message:'Your email address is confirmed. We will review your registration and email you when your workspace is ready.'});
+  }
+  if (method === 'POST' && url.pathname === '/api/auth/resend-verification') {
+    rateLimit(req,'verify-resend',5,60*60_000);
+    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    const body = await readJson(req); const email = String(body.email || '').trim().toLowerCase();
+    const reply = () => json(res,202,{message:'If this address has a registration waiting for confirmation, we have sent a new link.'});
+    if (!mailConfigured() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply();
+    const reg = db.prepare("SELECT id,email,full_name FROM registrations WHERE email=? COLLATE NOCASE AND status='pending' AND email_verified_at IS NULL").get(email);
+    if (reg) {
+      const last = db.prepare('SELECT created_at FROM email_verifications WHERE registration_id=? ORDER BY created_at DESC LIMIT 1').get(reg.id);
+      if (!last || Date.now() - Date.parse(last.created_at) >= VERIFY_RESEND_COOLDOWN_MS) await issueVerification(reg);
+    }
+    return reply();
+  }
   if (method === 'POST' && url.pathname === '/api/auth/register') {
     rateLimit(req,'register',5,60*60_000);
     const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
@@ -623,10 +708,13 @@ async function handle(req, res) {
     if (password.length < 12 || password.length > 256) return json(res,400,{error:'Use a password of at least 12 characters'});
     const taken = db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email) || db.prepare('SELECT id FROM registrations WHERE email=? COLLATE NOCASE').get(email);
     if (!taken) {
-      const creds = hashPassword(password);
-      db.prepare('INSERT INTO registrations(id,email,full_name,company,password_hash,password_salt,status,created_at) VALUES(?,?,?,?,?,?,?,?)').run(uuid(),email,fullName,company,creds.hash,creds.salt,'pending',nowIso());
+      const creds = hashPassword(password); const regId = uuid();
+      db.prepare('INSERT INTO registrations(id,email,full_name,company,password_hash,password_salt,status,created_at) VALUES(?,?,?,?,?,?,?,?)').run(regId,email,fullName,company,creds.hash,creds.salt,'pending',nowIso());
+      if (mailConfigured()) await issueVerification({ id: regId, email, full_name: fullName });
     }
-    return json(res,202,{message:'Thank you. Your registration has been received. We review every new workspace and will contact you at this email address once it is ready. Until then you cannot sign in.'});
+    return json(res,202,{message: mailConfigured()
+      ? 'Thank you. We have emailed a confirmation link to your address. Confirm it, then we review your registration and email you when your workspace is ready. Until then you cannot sign in.'
+      : 'Thank you. Your registration has been received. We review every new workspace and will contact you at this email address once it is ready. Until then you cannot sign in.'});
   }
   if (method === 'POST' && url.pathname === '/api/enquiries') {
     rateLimit(req,'sales-enquiry',12,60*60_000);
@@ -800,9 +888,14 @@ async function handle(req, res) {
       }
       return json(res,404,{error:'Not found'});
     }
+    if (url.pathname.startsWith('/api/billing/')) {
+      if (!session.emailVerified) return json(res,403,{error:'Confirm your email address to use billing features.',code:'email_not_verified'});
+      if (method==='GET' && url.pathname==='/api/billing/status') return json(res,200,{billingEnabled:process.env.BILLING_ENABLED==='true',emailVerified:true});
+      return json(res,404,{error:'Not found'});
+    }
     if (method==='GET' && url.pathname==='/api/registrations') {
       if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can view registrations'});
-      return json(res,200,{registrations:db.prepare("SELECT id,email,full_name AS fullName,company,status,created_at AS createdAt FROM registrations WHERE status='pending' ORDER BY created_at DESC LIMIT 200").all()});
+      return json(res,200,{registrations:db.prepare("SELECT id,email,full_name AS fullName,company,status,created_at AS createdAt,email_verified_at IS NOT NULL AS emailConfirmed FROM registrations WHERE status='pending' ORDER BY created_at DESC LIMIT 200").all().map(r => ({...r,emailConfirmed:Boolean(r.emailConfirmed)})),emailConfirmationRequired:mailConfigured()});
     }
     const regAction = method==='POST' ? url.pathname.match(/^\/api\/registrations\/([0-9a-f-]{16,64})\/(approve|reject)$/) : null;
     if (regAction) {
@@ -816,17 +909,19 @@ async function handle(req, res) {
         logEvent(session.orgId,session.userId,'registration_rejected','registration',reg.id,{email:reg.email});
         return json(res,200,{status:'rejected'});
       }
+      if (mailConfigured() && !reg.email_verified_at) return json(res,409,{error:'This person has not confirmed their email address yet.'});
       if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(reg.email)) return json(res,409,{error:'This email already has an account'});
       const orgId=uuid(), userId=uuid();
       db.exec('BEGIN IMMEDIATE');
       try {
         db.prepare('INSERT INTO organisations(id,name,created_at) VALUES(?,?,?)').run(orgId,reg.company,decidedAt);
-        db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at) VALUES(?,?,?,?,?,0,?)').run(userId,reg.email,reg.password_hash,reg.password_salt,'active',decidedAt);
+        db.prepare('INSERT INTO users(id,email,password_hash,password_salt,status,is_platform_admin,created_at,email_verified_at) VALUES(?,?,?,?,?,0,?,?)').run(userId,reg.email,reg.password_hash,reg.password_salt,'active',decidedAt,decidedAt);
         db.prepare('INSERT INTO memberships(organisation_id,user_id,role,created_at) VALUES(?,?,?,?)').run(orgId,userId,'owner',decidedAt);
         db.prepare("UPDATE registrations SET status='approved',decided_at=? WHERE id=?").run(decidedAt,reg.id);
         logEvent(session.orgId,session.userId,'registration_approved','organisation',orgId,{email:reg.email,company:reg.company});
         db.exec('COMMIT');
       } catch (error) { db.exec('ROLLBACK'); throw error; }
+      if (mailConfigured()) await deliverEmail(reg.email,'activation',activationEmail({ name: reg.full_name, company: reg.company, url: `${APP_URL}/portal` }));
       return json(res,200,{status:'approved',organisationId:orgId,email:reg.email});
     }
     if (method==='GET' && url.pathname==='/api/enquiries') {
