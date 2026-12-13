@@ -32,7 +32,7 @@ export async function sendMail({ to, subject, text, html }, env = process.env) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function layout(title, bodyHtml) {
-  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#12294A"><h2 style="color:#12396B">${esc(title)}</h2>${bodyHtml}<p style="color:#5A6C80;font-size:12px;margin-top:28px">Operant Labs International Ltd · Carrier Invoice Audit</p></div>`;
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#12294A"><h2 style="color:#12396B">${esc(title)}</h2>${bodyHtml}<p style="color:#5A6C80;font-size:12px;margin-top:28px">Operant Labs Internationnal Limited · Carrier Invoice Audit</p></div>`;
 }
 const button = (url, label) => `<p><a href="${esc(url)}" style="background:#12396B;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block">${esc(label)}</a></p><p style="font-size:13px;color:#5A6C80">If the button does not work, copy this link into your browser:<br>${esc(url)}</p>`;
 

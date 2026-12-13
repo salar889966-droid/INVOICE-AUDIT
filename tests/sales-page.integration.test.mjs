@@ -112,7 +112,7 @@ test('legal pages, robots, sitemap, logo and SEO tags are served', async t => {
     const res = await fetch(`${base}${path}`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
-    assert.match(await res.text(), /Operant Labs International Ltd/);
+    assert.match(await res.text(), /Operant Labs Internationnal Limited/);
   }
   const logo = await fetch(`${base}/assets/logo.png`);
   assert.equal(logo.status, 200);
