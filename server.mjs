@@ -447,7 +447,7 @@ function invoiceFromRow(r) {
 }
 const invoiceSummary = inv => ({ id: inv.id, number: inv.number, customerName: inv.customerName, customerEmail: inv.customerEmail, currency: inv.currency, totalMinor: inv.totalMinor, issueDate: inv.issueDate, dueDate: inv.dueDate, status: inv.status, paidAt: inv.paidAt, paymentReference: inv.paymentReference, hasBankDetails: Boolean(bankDetailsFor(inv.currency)), viewUrl: `${APP_URL}/invoice/${inv.id}?t=${invoiceToken(inv.id, ENCRYPTION_KEY)}` });
 const STAGING_HOST = (() => { try { const h = new URL(APP_URL).hostname; return h.endsWith('.railway.app') || h === 'localhost' || h.startsWith('127.'); } catch { return true; } })();
-const PUBLIC_PAGES = { '/sales': 'sales.html', '/privacy': 'privacy.html', '/terms': 'terms.html' };
+const PUBLIC_PAGES = { '/': 'sales.html', '/sales': 'sales.html', '/privacy': 'privacy.html', '/terms': 'terms.html' };
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 const ASSET_TYPES = { 'hero-courier.svg': 'image/svg+xml; charset=utf-8', 'hero-audit.svg': 'image/svg+xml; charset=utf-8', 'hero-client.svg': 'image/svg+xml; charset=utf-8', 'logo.png': 'image/png', 'bricolage.woff2': 'font/woff2', 'inter.woff2': 'font/woff2', 'photo-1.webp': 'image/webp', 'photo-2.webp': 'image/webp', 'photo-3.webp': 'image/webp', 'photo-4.webp': 'image/webp', 'photo-5.webp': 'image/webp' };
 
