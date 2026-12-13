@@ -9,8 +9,9 @@ import {
 } from 'node:crypto';
 import { parseCsv, runAudit, downloadCsv, checkColumns, CURRENCIES, WEIGHT_UNITS } from './mvp/audit-engine.mjs';
 import { storeEnquiry, listEnquiries } from './enquiries.mjs';
-import { mailConfigured, sendMail, verificationEmail, activationEmail } from './mail.mjs';
-import { buildInvoice, invoiceNumber, invoiceToken, tokenMatches, renderInvoiceHtml, isoDate } from './invoices.mjs';
+import { mailConfigured, sendMail, verificationEmail, activationEmail, paymentConfirmedEmail } from './mail.mjs';
+import { validatePlan, addInterval, renewalInvoiceDue, INVOICE_DUE_DAYS } from './billing.mjs';
+import { buildInvoice, invoiceNumber, invoiceToken, tokenMatches, renderInvoiceHtml, isoDate, addDays, formatMoney } from './invoices.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -176,6 +177,46 @@ db.exec(`
     status TEXT NOT NULL CHECK(status IN ('sent','failed')),
     error TEXT,
     created_at TEXT NOT NULL
+  );
+`);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS plans (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+    currency TEXT NOT NULL CHECK(length(currency) = 3),
+    interval TEXT NOT NULL CHECK(interval IN ('month','year')),
+    trial_days INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS subscriptions (
+    id TEXT PRIMARY KEY,
+    organisation_id TEXT NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    plan_id TEXT NOT NULL REFERENCES plans(id),
+    plan_name TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    interval TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('incomplete','trialing','active','past_due','cancelled')),
+    start_date TEXT,
+    current_period_start TEXT,
+    current_period_end TEXT,
+    renewal_date TEXT,
+    cancel_requested_at TEXT,
+    cancelled_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_subscriptions_org ON subscriptions(organisation_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS subscription_invoices (
+    invoice_id TEXT PRIMARY KEY REFERENCES invoices(id),
+    subscription_id TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('initial','renewal'))
   );
 `);
 // Pilot databases created before multi-currency support have CHECK(currency = 'EUR') on audits. SQLite cannot alter a CHECK,
@@ -417,6 +458,8 @@ function purgeExpiredData() {
 }
 bootstrapAdmin();
 purgeExpiredData();
+runBillingJobs();
+setInterval(() => { try { runBillingJobs(); purgeExpiredData(); } catch (error) { console.warn(JSON.stringify({level:'warn',event:'billing_job_failed'})); } }, 6 * 3600_000).unref();
 
 const rateBuckets = new Map();
 function rateLimit(req, key, limit, windowMs) {
@@ -494,6 +537,75 @@ function invoiceFromRow(r) {
   return { id: r.id, number: r.number, customerName: r.customer_name, customerEmail: r.customer_email, customerAddress: r.customer_address, customerTaxId: r.customer_tax_id,
     currency: r.currency, issueDate: r.issue_date, dueDate: r.due_date, taxLabel: r.tax_label, taxRateBp: r.tax_rate_bp, lines: JSON.parse(r.lines_json),
     subtotalMinor: r.subtotal_minor, taxMinor: r.tax_minor, totalMinor: r.total_minor, notes: r.notes, status: r.status, paidAt: r.paid_at, paymentReference: r.payment_reference, createdAt: r.created_at };
+}
+/** Insert an invoice and allocate its number. The caller owns the transaction. */
+function insertInvoice(built, createdBy) {
+  const id = uuid(), createdAt = nowIso(), year = Number(built.issueDate.slice(0,4));
+  db.prepare('INSERT INTO invoice_counters(year,last_number) VALUES(?,0) ON CONFLICT(year) DO NOTHING').run(year);
+  db.prepare('UPDATE invoice_counters SET last_number=last_number+1 WHERE year=?').run(year);
+  const number = invoiceNumber(year, db.prepare('SELECT last_number FROM invoice_counters WHERE year=?').get(year).last_number);
+  db.prepare(`INSERT INTO invoices(id,number,customer_name,customer_email,customer_address,customer_tax_id,currency,issue_date,due_date,tax_label,tax_rate_bp,lines_json,subtotal_minor,tax_minor,total_minor,notes,status,created_by,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'issued', ?,?)`).run(id,number,built.customerName,built.customerEmail,built.customerAddress,built.customerTaxId,built.currency,built.issueDate,built.dueDate,built.taxLabel,built.taxRateBp,JSON.stringify(built.lines),built.subtotalMinor,built.taxMinor,built.totalMinor,built.notes,createdBy,createdAt);
+  return { id, number };
+}
+/** Raise the invoice for the next billing period of a subscription. Caller owns the transaction. */
+function createSubscriptionInvoice(sub, { periodStart, kind, createdBy = null }) {
+  const periodEnd = addInterval(periodStart, sub.interval);
+  const org = db.prepare('SELECT name FROM organisations WHERE id=?').get(sub.organisation_id);
+  const owner = db.prepare("SELECT u.email FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.organisation_id=? AND m.role='owner' ORDER BY m.created_at LIMIT 1").get(sub.organisation_id);
+  const built = buildInvoice({
+    customerName: org.name, customerEmail: owner.email, currency: sub.currency, dueInDays: INVOICE_DUE_DAYS,
+    lines: [{ description: `${sub.plan_name} subscription, ${periodStart} to ${addDays(periodEnd,-1)}`, quantity: 1, unitPrice: (sub.amount_minor / 100).toFixed(2) }],
+    notes: 'Please pay by bank transfer and quote the invoice number as the payment reference.'
+  });
+  const { id, number } = insertInvoice(built, createdBy);
+  db.prepare('INSERT INTO subscription_invoices(invoice_id,subscription_id,period_start,period_end,kind) VALUES(?,?,?,?,?)').run(id,sub.id,periodStart,periodEnd,kind);
+  return { id, number, periodStart, periodEnd };
+}
+const invoiceLink = id => `${APP_URL}/invoice/${id}?t=${invoiceToken(id, ENCRYPTION_KEY)}`;
+function subscriptionView(r) {
+  return { id: r.id, planName: r.plan_name, amountMinor: r.amount_minor, currency: r.currency, interval: r.interval, status: r.status, startDate: r.start_date, currentPeriodStart: r.current_period_start, currentPeriodEnd: r.current_period_end, renewalDate: r.renewal_date, cancelRequested: Boolean(r.cancel_requested_at), cancelRequestedAt: r.cancel_requested_at, cancelledAt: r.cancelled_at };
+}
+function subscriptionInvoices(subId) {
+  return db.prepare(`SELECT i.id,i.number,i.total_minor,i.currency,i.issue_date,i.due_date,i.status,i.paid_at,l.period_start,l.period_end,l.kind FROM subscription_invoices l JOIN invoices i ON i.id=l.invoice_id WHERE l.subscription_id=? ORDER BY l.period_start DESC`).all(subId)
+    .map(r => ({ id: r.id, number: r.number, totalMinor: r.total_minor, currency: r.currency, issueDate: r.issue_date, dueDate: r.due_date, status: r.status, paidAt: r.paid_at, periodStart: r.period_start, periodEnd: r.period_end, kind: r.kind, viewUrl: invoiceLink(r.id) }));
+}
+/** A subscription invoice was confirmed as paid by the platform owner: open or extend the period. */
+async function applyPaidSubscriptionInvoice(invoiceId, actor) {
+  const link = db.prepare('SELECT * FROM subscription_invoices WHERE invoice_id=?').get(invoiceId); if (!link) return;
+  const sub = db.prepare('SELECT * FROM subscriptions WHERE id=?').get(link.subscription_id); if (!sub || sub.status === 'cancelled') return;
+  const extends_ = !sub.current_period_end || link.period_end > sub.current_period_end || sub.status === 'incomplete';
+  if (extends_) {
+    db.prepare("UPDATE subscriptions SET status='active',start_date=COALESCE(start_date,?),current_period_start=?,current_period_end=?,renewal_date=? WHERE id=?").run(link.period_start,link.period_start,link.period_end,link.period_end,sub.id);
+  }
+  logEvent(sub.organisation_id,actor,'subscription_payment_confirmed','subscription',sub.id,{invoiceId,periodStart:link.period_start,periodEnd:link.period_end});
+  if (mailConfigured()) {
+    const inv = db.prepare('SELECT number,customer_email,customer_name,total_minor,currency FROM invoices WHERE id=?').get(invoiceId);
+    await deliverEmail(inv.customer_email,'payment_confirmed',paymentConfirmedEmail({ name: inv.customer_name, number: inv.number, amount: formatMoney(inv.total_minor, inv.currency), planName: sub.plan_name, periodEnd: link.period_end, url: `${APP_URL}/portal` }));
+  }
+}
+/** Daily subscription upkeep: raise renewal invoices, mark overdue, end cancelled subscriptions. */
+function runBillingJobs(today = isoDate()) {
+  const subs = db.prepare("SELECT * FROM subscriptions WHERE status IN ('active','trialing','past_due')").all();
+  for (const sub of subs) {
+    const view = { status: sub.status, cancelRequestedAt: sub.cancel_requested_at, currentPeriodEnd: sub.current_period_end };
+    if (sub.cancel_requested_at && sub.current_period_end && sub.current_period_end <= today) {
+      db.prepare("UPDATE subscriptions SET status='cancelled',cancelled_at=? WHERE id=?").run(nowIso(),sub.id);
+      logEvent(sub.organisation_id,null,'subscription_cancelled','subscription',sub.id,{}); continue;
+    }
+    if (renewalInvoiceDue(view, today)) {
+      const exists = db.prepare("SELECT 1 FROM subscription_invoices l JOIN invoices i ON i.id=l.invoice_id WHERE l.subscription_id=? AND l.period_start=? AND i.status<>'void'").get(sub.id, sub.current_period_end);
+      if (!exists) {
+        db.exec('BEGIN');
+        try { const inv = createSubscriptionInvoice(sub, { periodStart: sub.current_period_end, kind: 'renewal' }); db.exec('COMMIT'); logEvent(sub.organisation_id,null,'renewal_invoice_created','invoice',inv.id,{number:inv.number}); }
+        catch (error) { db.exec('ROLLBACK'); console.warn(JSON.stringify({level:'warn',event:'renewal_invoice_failed'})); }
+      }
+    }
+    if (['active','trialing'].includes(sub.status) && sub.current_period_end && sub.current_period_end < today) {
+      db.prepare("UPDATE subscriptions SET status='past_due' WHERE id=?").run(sub.id);
+      logEvent(sub.organisation_id,null,'subscription_past_due','subscription',sub.id,{});
+    }
+  }
 }
 const invoiceSummary = inv => ({ id: inv.id, number: inv.number, customerName: inv.customerName, customerEmail: inv.customerEmail, currency: inv.currency, totalMinor: inv.totalMinor, issueDate: inv.issueDate, dueDate: inv.dueDate, status: inv.status, paidAt: inv.paidAt, paymentReference: inv.paymentReference, hasBankDetails: Boolean(bankDetailsFor(inv.currency)), viewUrl: `${APP_URL}/invoice/${inv.id}?t=${invoiceToken(inv.id, ENCRYPTION_KEY)}` });
 const STAGING_HOST = (() => { try { const h = new URL(APP_URL).hostname; return h.endsWith('.railway.app') || h === 'localhost' || h.startsWith('127.'); } catch { return true; } })();
@@ -860,17 +972,10 @@ async function handle(req, res) {
         let built;
         try { built=buildInvoice(await readJson(req)); }
         catch (error) { return json(res,error.status||400,{error:error.message,field:error.field||null}); }
-        const id=uuid(), createdAt=nowIso(), year=Number(built.issueDate.slice(0,4));
-        let number;
+        let id, number;
         db.exec('BEGIN');
-        try {
-          db.prepare('INSERT INTO invoice_counters(year,last_number) VALUES(?,0) ON CONFLICT(year) DO NOTHING').run(year);
-          db.prepare('UPDATE invoice_counters SET last_number=last_number+1 WHERE year=?').run(year);
-          number=invoiceNumber(year,db.prepare('SELECT last_number FROM invoice_counters WHERE year=?').get(year).last_number);
-          db.prepare(`INSERT INTO invoices(id,number,customer_name,customer_email,customer_address,customer_tax_id,currency,issue_date,due_date,tax_label,tax_rate_bp,lines_json,subtotal_minor,tax_minor,total_minor,notes,status,created_by,created_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'issued', ?,?)`).run(id,number,built.customerName,built.customerEmail,built.customerAddress,built.customerTaxId,built.currency,built.issueDate,built.dueDate,built.taxLabel,built.taxRateBp,JSON.stringify(built.lines),built.subtotalMinor,built.taxMinor,built.totalMinor,built.notes,session.userId,createdAt);
-          db.exec('COMMIT');
-        } catch (error) { db.exec('ROLLBACK'); throw error; }
+        try { ({ id, number } = insertInvoice(built, session.userId)); db.exec('COMMIT'); }
+        catch (error) { db.exec('ROLLBACK'); throw error; }
         logEvent(session.orgId,session.userId,'invoice_created','invoice',id,{number,currency:built.currency,totalMinor:built.totalMinor});
         return json(res,201,{invoice:invoiceSummary(invoiceFromRow(db.prepare('SELECT * FROM invoices WHERE id=?').get(id)))});
       }
@@ -881,16 +986,87 @@ async function handle(req, res) {
         const body=await readJson(req); const next=String(body.status||'');
         const allowed={issued:['paid','void'],paid:['issued'],void:[]};
         if (!allowed[row.status]?.includes(next)) return json(res,409,{error:`An invoice that is ${row.status} cannot be changed to ${next}.`});
+        const subLink=db.prepare('SELECT l.subscription_id,l.kind FROM subscription_invoices l WHERE l.invoice_id=?').get(row.id);
+        if (subLink && next==='issued') return json(res,409,{error:'A paid subscription invoice cannot be reopened. Void it and raise a new one if it was marked paid by mistake.'});
         const reference=next==='paid'?String(body.paymentReference||'').trim().slice(0,120):null;
         db.prepare('UPDATE invoices SET status=?,paid_at=?,payment_reference=? WHERE id=?').run(next,next==='paid'?nowIso():null,reference,row.id);
         logEvent(session.orgId,session.userId,'invoice_status_changed','invoice',row.id,{number:row.number,from:row.status,to:next});
+        if (subLink && next==='paid') await applyPaidSubscriptionInvoice(row.id,session.userId);
+        if (subLink && next==='void' && subLink.kind==='initial') db.prepare("UPDATE subscriptions SET status='cancelled',cancelled_at=? WHERE id=? AND status='incomplete'").run(nowIso(),subLink.subscription_id);
         return json(res,200,{invoice:invoiceSummary(invoiceFromRow(db.prepare('SELECT * FROM invoices WHERE id=?').get(row.id)))});
+      }
+      return json(res,404,{error:'Not found'});
+    }
+    if (url.pathname === '/api/plans' || url.pathname.startsWith('/api/plans/')) {
+      if (!session.platformAdmin) return json(res,403,{error:'Only the CarrierAudit platform owner can manage plans'});
+      const planView = p => ({id:p.id,code:p.code,name:p.name,description:p.description,amountMinor:p.amount_minor,currency:p.currency,interval:p.interval,trialDays:p.trial_days,active:Boolean(p.active),createdAt:p.created_at,updatedAt:p.updated_at});
+      if (method==='GET' && url.pathname==='/api/plans') return json(res,200,{plans:db.prepare('SELECT * FROM plans ORDER BY created_at').all().map(planView)});
+      if (method==='POST' && url.pathname==='/api/plans') {
+        let v; try { v=validatePlan(await readJson(req)); } catch (error) { return json(res,error.status||400,{error:error.message,field:error.field||null}); }
+        if (db.prepare('SELECT 1 FROM plans WHERE code=?').get(v.code)) return json(res,409,{error:'A plan with this code already exists.',field:'code'});
+        const id=uuid(), now=nowIso();
+        db.prepare('INSERT INTO plans(id,code,name,description,amount_minor,currency,interval,trial_days,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)').run(id,v.code,v.name,v.description,v.amountMinor,v.currency,v.interval,v.trialDays,now,now);
+        logEvent(session.orgId,session.userId,'plan_created','plan',id,{code:v.code});
+        return json(res,201,{plan:planView(db.prepare('SELECT * FROM plans WHERE id=?').get(id))});
+      }
+      const planRoute=url.pathname.match(/^\/api\/plans\/([0-9a-f]{32})(\/active)?$/);
+      if (method==='POST' && planRoute) {
+        const plan=db.prepare('SELECT * FROM plans WHERE id=?').get(planRoute[1]); if (!plan) return json(res,404,{error:'Plan not found'});
+        const body=await readJson(req);
+        if (planRoute[2]) {
+          db.prepare('UPDATE plans SET active=?,updated_at=? WHERE id=?').run(body.active?1:0,nowIso(),plan.id);
+          logEvent(session.orgId,session.userId,body.active?'plan_activated':'plan_retired','plan',plan.id,{});
+        } else {
+          let v; try { v=validatePlan({code:plan.code,...body}); } catch (error) { return json(res,error.status||400,{error:error.message,field:error.field||null}); }
+          db.prepare('UPDATE plans SET name=?,description=?,amount_minor=?,currency=?,interval=?,trial_days=?,updated_at=? WHERE id=?').run(v.name,v.description,v.amountMinor,v.currency,v.interval,v.trialDays,nowIso(),plan.id);
+          logEvent(session.orgId,session.userId,'plan_updated','plan',plan.id,{});
+        }
+        return json(res,200,{plan:planView(db.prepare('SELECT * FROM plans WHERE id=?').get(plan.id))});
       }
       return json(res,404,{error:'Not found'});
     }
     if (url.pathname.startsWith('/api/billing/')) {
       if (!session.emailVerified) return json(res,403,{error:'Confirm your email address to use billing features.',code:'email_not_verified'});
-      if (method==='GET' && url.pathname==='/api/billing/status') return json(res,200,{billingEnabled:process.env.BILLING_ENABLED==='true',emailVerified:true});
+      const billingOn = process.env.BILLING_ENABLED === 'true';
+      if (method==='GET' && url.pathname==='/api/billing/status') return json(res,200,{billingEnabled:billingOn,emailVerified:true});
+      if (!billingOn) return json(res,403,{error:'Subscriptions are not open yet.',code:'billing_disabled'});
+      if (method==='GET' && url.pathname==='/api/billing/plans') {
+        return json(res,200,{plans:db.prepare('SELECT id,name,description,amount_minor,currency,interval,trial_days FROM plans WHERE active=1 ORDER BY amount_minor').all().map(p=>({id:p.id,name:p.name,description:p.description,amountMinor:p.amount_minor,currency:p.currency,interval:p.interval,trialDays:p.trial_days}))});
+      }
+      if (method==='GET' && url.pathname==='/api/billing/subscription') {
+        const sub=db.prepare("SELECT * FROM subscriptions WHERE organisation_id=? AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1").get(session.orgId)
+          || db.prepare('SELECT * FROM subscriptions WHERE organisation_id=? ORDER BY created_at DESC LIMIT 1').get(session.orgId);
+        return json(res,200,sub?{subscription:subscriptionView(sub),invoices:subscriptionInvoices(sub.id)}:{subscription:null,invoices:[]});
+      }
+      if (method==='POST' && url.pathname==='/api/billing/subscribe') {
+        requireRole(session,['owner','admin']);
+        rateLimit(req,'subscribe',10,60*60_000);
+        const body=await readJson(req);
+        const plan=db.prepare('SELECT * FROM plans WHERE id=? AND active=1').get(String(body.planId||''));
+        if (!plan) return json(res,404,{error:'This plan is not available.'});
+        if (db.prepare("SELECT 1 FROM subscriptions WHERE organisation_id=? AND status<>'cancelled'").get(session.orgId)) return json(res,409,{error:'Your organisation already has a subscription.'});
+        const id=uuid(), createdAt=nowIso(), today=isoDate(); let invoice=null;
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const trial=plan.trial_days>0;
+          db.prepare('INSERT INTO subscriptions(id,organisation_id,plan_id,plan_name,amount_minor,currency,interval,status,start_date,current_period_start,current_period_end,renewal_date,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            .run(id,session.orgId,plan.id,plan.name,plan.amount_minor,plan.currency,plan.interval,trial?'trialing':'incomplete',trial?today:null,trial?today:null,trial?addDays(today,plan.trial_days):null,trial?addDays(today,plan.trial_days):null,createdAt);
+          if (!trial) invoice=createSubscriptionInvoice(db.prepare('SELECT * FROM subscriptions WHERE id=?').get(id),{periodStart:today,kind:'initial',createdBy:session.userId});
+          logEvent(session.orgId,session.userId,'subscription_created','subscription',id,{planId:plan.id,trial});
+          db.exec('COMMIT');
+        } catch (error) { db.exec('ROLLBACK'); throw error; }
+        return json(res,201,{subscription:subscriptionView(db.prepare('SELECT * FROM subscriptions WHERE id=?').get(id)),invoice:invoice?{id:invoice.id,number:invoice.number,viewUrl:invoiceLink(invoice.id)}:null});
+      }
+      if (method==='POST' && url.pathname==='/api/billing/subscription/cancel') {
+        requireRole(session,['owner','admin']);
+        const sub=db.prepare("SELECT * FROM subscriptions WHERE organisation_id=? AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1").get(session.orgId);
+        if (!sub) return json(res,404,{error:'There is no subscription to cancel.'});
+        if (sub.cancel_requested_at) return json(res,200,{subscription:subscriptionView(sub)});
+        if (sub.status==='incomplete') { db.prepare("UPDATE subscriptions SET status='cancelled',cancelled_at=? WHERE id=?").run(nowIso(),sub.id); }
+        else db.prepare('UPDATE subscriptions SET cancel_requested_at=? WHERE id=?').run(nowIso(),sub.id);
+        logEvent(session.orgId,session.userId,'subscription_cancel_requested','subscription',sub.id,{});
+        return json(res,200,{subscription:subscriptionView(db.prepare('SELECT * FROM subscriptions WHERE id=?').get(sub.id))});
+      }
       return json(res,404,{error:'Not found'});
     }
     if (method==='GET' && url.pathname==='/api/registrations') {
