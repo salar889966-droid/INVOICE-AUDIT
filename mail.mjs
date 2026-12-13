@@ -52,3 +52,12 @@ export function activationEmail({ name, company, url }) {
     html: layout(subject, `<p>Hello ${esc(name)},</p><p>Your workspace for <b>${esc(company)}</b> is active.</p>${button(url, 'Sign in')}<p>Use the email address and password you registered with.</p>`)
   };
 }
+
+export function paymentConfirmedEmail({ name, number, amount, planName, periodEnd, url }) {
+  const subject = `Payment received for invoice ${number}`;
+  return {
+    subject,
+    text: `Hello ${name},\n\nWe have received your payment of ${amount} for invoice ${number} (${planName}). Your subscription is paid up to ${periodEnd}.\n\nSign in to see your invoices: ${url}`,
+    html: layout(subject, `<p>Hello ${esc(name)},</p><p>We have received your payment of <b>${esc(amount)}</b> for invoice ${esc(number)} (${esc(planName)}).</p><p>Your subscription is paid up to <b>${esc(periodEnd)}</b>.</p>${button(url, 'View my invoices')}`)
+  };
+}
