@@ -6,7 +6,7 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 
 export const ENQUIRY_CURRENCIES = ['GBP', 'USD', 'EUR', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -33,12 +33,25 @@ export function validateEnquiry(input = {}) {
   return { ok: Object.keys(errors).length === 0, errors, value: { name, workEmail, company, annualSpend, message, country, currency } };
 }
 
-export async function storeEnquiry(input = {}, { dataDir } = {}) {
+// A double click, a slow connection followed by a retry, or a browser re-send should not create two records.
+// An identical enquiry (same email, company and message) inside this window is acknowledged with the original id.
+// Held in memory: it survives nothing across a restart, which is acceptable for a short anti-double-submit window.
+export const DUPLICATE_WINDOW_MS = 10 * 60_000;
+const recent = new Map();
+function duplicateKey(v) {
+  return createHash('sha256').update([v.workEmail.toLowerCase(), v.company.toLowerCase(), v.message].join('\u0000')).digest('hex');
+}
+
+export async function storeEnquiry(input = {}, { dataDir, now = Date.now() } = {}) {
   const checked = validateEnquiry(input);
   if (!checked.ok) {
     const err = new Error('Enquiry validation failed');
     err.status = 400; err.errors = checked.errors; throw err;
   }
+  const key = duplicateKey(checked.value);
+  for (const [k, v] of recent) if (now - v.at > DUPLICATE_WINDOW_MS) recent.delete(k);
+  const earlier = recent.get(key);
+  if (earlier) return { id: earlier.id, createdAt: earlier.createdAt, duplicate: true };
   const dir = dataDir ?? process.env.DATA_DIR ?? join(dirname(fileURLToPath(import.meta.url)), 'data');
   await mkdir(dir, { recursive: true });
   const record = {
@@ -49,7 +62,9 @@ export async function storeEnquiry(input = {}, { dataDir } = {}) {
     followUpEmail: 'info@operantlabs.io',
   };
   await appendFile(join(dir, 'enquiries.jsonl'), JSON.stringify(record) + '\n', 'utf8');
-  return { id: record.id, createdAt: record.createdAt };
+  recent.set(key, { id: record.id, createdAt: record.createdAt, at: now });
+  if (recent.size > 2000) recent.delete(recent.keys().next().value);
+  return { id: record.id, createdAt: record.createdAt, duplicate: false };
 }
 
 // Newest first. Skips blank or corrupt lines rather than failing the whole list.

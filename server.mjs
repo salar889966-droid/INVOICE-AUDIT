@@ -1,3 +1,4 @@
+import { normalizeOrigin, buildAllowedOrigins, checkOrigin } from './origin.mjs';
 import http from 'node:http';
 import { readFile, mkdir, open, chmod } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
@@ -21,7 +22,18 @@ const MAX_BODY_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 20)) * 10
 const SESSION_TTL_HOURS = Math.min(24, Math.max(1, Number(process.env.SESSION_TTL_HOURS || 12)));
 const INVITE_TTL_HOURS = Math.min(168, Math.max(1, Number(process.env.INVITE_TTL_HOURS || 72)));
 const RETENTION_DAYS = Math.min(365, Math.max(7, Number(process.env.AUDIT_RETENTION_DAYS || 90)));
-const APP_URL = String(process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const APP_URL_RAW = String(process.env.APP_URL || `http://localhost:${PORT}`);
+const APP_URL = normalizeOrigin(APP_URL_RAW) || APP_URL_RAW.trim().replace(/\/$/, '');
+const ALLOWED_ORIGINS = buildAllowedOrigins(APP_URL_RAW, process.env.ALLOWED_ORIGINS);
+console.log(JSON.stringify({level:'info',event:'origin_policy',appUrl:APP_URL,allowedOrigins:[...ALLOWED_ORIGINS],appUrlValid:Boolean(normalizeOrigin(APP_URL_RAW))}));
+/** Sends 403 and returns true when the request's Origin header is not allowed. */
+function rejectBadOrigin(req, res, options) {
+  const verdict = checkOrigin(req.headers.origin, ALLOWED_ORIGINS, options);
+  if (verdict.ok) return false;
+  console.warn(JSON.stringify({level:'warn',event:'origin_rejected',reason:verdict.reason,method:req.method,path:String(req.url||'').split('?')[0].slice(0,120),receivedOrigin:String(req.headers.origin||'').slice(0,200),allowedOrigins:[...ALLOWED_ORIGINS]}));
+  json(res,403,{error:'Origin validation failed'});
+  return true;
+}
 const DB_PATH = process.env.DB_PATH || (IS_PROD ? '/data/carrieraudit.sqlite' : join(ROOT, 'data', 'carrieraudit.sqlite'));
 const COOKIE_NAME = IS_PROD ? '__Host-caa_session' : 'caa_session';
 const CSRF_COOKIE_NAME = 'caa_csrf';
@@ -701,7 +713,7 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/bootstrap/complete') {
     rateLimit(req,'bootstrap-complete',5,60*60_000);
-    const origin=String(req.headers.origin||''); if(origin!==APP_URL)return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res,{requireOrigin:true})) return;
     const body=await readJson(req), token=String(body.token||''), password=String(body.password||'');
     if(token.length<30||token.length>256||password.length<16||password.length>256)return json(res,400,{error:'Use the valid setup link and a password of at least 16 characters'});
     const setup=db.prepare('SELECT * FROM bootstrap_setups WHERE token_hash=? AND used_at IS NULL AND expires_at>?').get(sha256(token),nowIso());
@@ -722,7 +734,7 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/auth/login') {
     rateLimit(req,'login',10,15*60_000);
-    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req); const email = String(body.email || '').trim().toLowerCase(); const password = String(body.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 1 || password.length > 256) return json(res,400,{error:'Enter a valid email and password'});
     const user = db.prepare('SELECT id,email,password_hash,password_salt,status,is_platform_admin FROM users WHERE email=? COLLATE NOCASE').get(email);
@@ -756,7 +768,7 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/invites/accept') {
     rateLimit(req,'invite-accept',8,15*60_000);
-    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req); const token = String(body.token || ''); const password = String(body.password || '');
     if (token.length < 30 || token.length > 256 || password.length < 12 || password.length > 256) return json(res,400,{error:'Invitation token or password is invalid. Use at least 12 characters for the password.'});
     const invite = db.prepare(`SELECT * FROM invitations WHERE token_hash=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?`).get(sha256(token),nowIso());
@@ -778,7 +790,7 @@ async function handle(req, res) {
   // All organisation routes below require a live session. Mutating routes additionally require a CSRF token.
   if (method === 'POST' && url.pathname === '/api/auth/verify-email') {
     rateLimit(req,'verify-email',20,15*60_000);
-    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req); const token = String(body.token || '');
     const bad = () => json(res,400,{error:'This confirmation link is invalid, expired or already used. Request a new one from the registration form.'});
     if (token.length < 30 || token.length > 256) return bad();
@@ -795,7 +807,7 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/auth/resend-verification') {
     rateLimit(req,'verify-resend',5,60*60_000);
-    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req); const email = String(body.email || '').trim().toLowerCase();
     const reply = () => json(res,202,{message:'If this address has a registration waiting for confirmation, we have sent a new link.'});
     if (!mailConfigured() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply();
@@ -808,7 +820,7 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/auth/register') {
     rateLimit(req,'register',5,60*60_000);
-    const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req);
     const email = String(body.email || '').trim().toLowerCase();
     const fullName = String(body.fullName || '').trim().replace(/\s+/g,' ').slice(0,80);
@@ -830,12 +842,11 @@ async function handle(req, res) {
   }
   if (method === 'POST' && url.pathname === '/api/enquiries') {
     rateLimit(req,'sales-enquiry',12,60*60_000);
-    const origin = String(req.headers.origin || '');
-    if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+    if (rejectBadOrigin(req,res)) return;
     const body = await readJson(req);
     try {
       const saved = await storeEnquiry(body);
-      return json(res,201,{id:saved.id,createdAt:saved.createdAt,message:'Enquiry received. Follow-up from info@operantlabs.io.'});
+      return json(res,saved.duplicate ? 200 : 201,{id:saved.id,createdAt:saved.createdAt,duplicate:Boolean(saved.duplicate),message:'Enquiry received. Follow-up from info@operantlabs.io.'});
     } catch (error) {
       return json(res,error.status || 500,{error:error.message || 'Could not save enquiry.',errors:error.errors || {}});
     }
@@ -844,7 +855,7 @@ async function handle(req, res) {
   if (url.pathname.startsWith('/api/')) {
     const session = requireSession(req);
     if (['POST','DELETE','PUT','PATCH'].includes(method)) {
-      const origin = String(req.headers.origin || ''); if (origin && origin !== APP_URL) return json(res,403,{error:'Origin validation failed'});
+      if (rejectBadOrigin(req,res)) return;
       requireCsrf(req,session);
     }
     if (method === 'POST' && url.pathname === '/api/auth/change-password') {

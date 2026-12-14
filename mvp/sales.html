@@ -676,24 +676,42 @@ document.getElementById('rate').addEventListener('input', calc);
 document.getElementById('estCur').addEventListener('change', calc);
 calc();
 const form = document.getElementById('enquiryForm');
+const statusEl = document.getElementById('formStatus');
+const submitBtn = document.getElementById('submitBtn');
+const submitLabel = submitBtn.textContent;
+let sending = false;
+function showStatus(text, ok) { statusEl.textContent = text; statusEl.style.color = ok ? '#116B47' : '#B3261E'; statusEl.setAttribute('role', ok ? 'status' : 'alert'); }
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const status = document.getElementById('formStatus');
+  if (sending) return;
+  sending = true; submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; submitBtn.setAttribute('aria-busy', 'true');
   document.querySelectorAll('.err').forEach(el => el.textContent = '');
-  status.textContent = '';
+  showStatus('', true);
   const data = { name: form.name.value, workEmail: form.workEmail.value, company: form.company.value, annualSpend: form.annualSpend.value, country: form.country.value, currency: form.currency.value, message: form.message.value };
   try {
     const res = await fetch('/api/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (body.errors) { for (const [k, v] of Object.entries(body.errors)) { const el = document.getElementById('err-' + k); if (el) el.textContent = v; } }
-      status.textContent = body.error || 'Please check the form and try again.';
+      if (res.status === 400 && body.errors) {
+        let first = null;
+        for (const [k, v] of Object.entries(body.errors)) { const el = document.getElementById('err-' + k); if (el) { el.textContent = v; if (!first) first = k; } }
+        showStatus('Please correct the highlighted fields and send again.', false);
+        if (first && form[first]) form[first].focus();
+      } else if (res.status === 429) {
+        showStatus('Too many requests from your connection. Please try again later, or email info@operantlabs.io.', false);
+      } else if (res.status === 403) {
+        showStatus('We could not verify this request. Please reload the page and try again, or email info@operantlabs.io.', false);
+      } else {
+        showStatus('Something went wrong on our side. Please try again, or email info@operantlabs.io.', false);
+      }
       return;
     }
-    status.textContent = 'Thank you, your request has been received. We will reply from info@operantlabs.io. Reference: ' + body.id;
+    showStatus('Thank you, your request has been received. We will reply from info@operantlabs.io. Reference: ' + body.id, true);
     form.reset();
   } catch {
-    status.textContent = 'Could not send just now, please email info@operantlabs.io directly.';
+    showStatus('Could not send just now. Please check your connection, or email info@operantlabs.io directly.', false);
+  } finally {
+    sending = false; submitBtn.disabled = false; submitBtn.textContent = submitLabel; submitBtn.removeAttribute('aria-busy');
   }
 });
 

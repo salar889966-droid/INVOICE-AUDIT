@@ -8,6 +8,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 RUN mkdir -p /data
 COPY mvp ./mvp
-COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs backup.mjs mail.mjs billing.mjs ./
+COPY server.mjs enquiries.mjs estimator.mjs invoices.mjs backup.mjs mail.mjs billing.mjs origin.mjs ./
 EXPOSE 3000
 CMD ["node","server.mjs"]
