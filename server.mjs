@@ -22,6 +22,7 @@ const MAX_BODY_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 20)) * 10
 const SESSION_TTL_HOURS = Math.min(24, Math.max(1, Number(process.env.SESSION_TTL_HOURS || 12)));
 const INVITE_TTL_HOURS = Math.min(168, Math.max(1, Number(process.env.INVITE_TTL_HOURS || 72)));
 const RETENTION_DAYS = Math.min(365, Math.max(7, Number(process.env.AUDIT_RETENTION_DAYS || 90)));
+const STARTED_AT = new Date().toISOString();
 const APP_URL_RAW = String(process.env.APP_URL || `http://localhost:${PORT}`);
 const APP_URL = normalizeOrigin(APP_URL_RAW) || APP_URL_RAW.trim().replace(/\/$/, '');
 const ALLOWED_ORIGINS = buildAllowedOrigins(APP_URL_RAW, process.env.ALLOWED_ORIGINS);
@@ -631,6 +632,11 @@ async function handle(req, res) {
   const method = (req.method === 'HEAD' && headable.has(url.pathname)) ? 'GET' : (req.method || 'GET');
   if (method === 'OPTIONS') return json(res,204,{}, {'access-control-allow-methods':'GET,POST,DELETE,OPTIONS','access-control-allow-headers':'content-type,x-csrf-token'});
   if (method === 'GET' && url.pathname === '/healthz') return json(res,200,{ok:true,service:'carrier-audit',status:'live',database:'connected',timestamp:nowIso()});
+  if (method === 'GET' && url.pathname === '/api/version') {
+    // Which build is running and how its origin policy was read. Contains no secrets or customer data.
+    const sha = String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_COMMIT || '').slice(0, 40);
+    return json(res,200,{service:'carrier-audit',commit:sha || 'unknown',commitShort:sha.slice(0,7) || 'unknown',startedAt:STARTED_AT,originPolicy:{appUrlValid:Boolean(normalizeOrigin(APP_URL_RAW)),appOrigin:APP_URL,allowedOrigins:[...ALLOWED_ORIGINS],requestOrigin:String(req.headers.origin||'').slice(0,200)||null},features:['origin-normalisation','enquiry-dedupe']}, {'cache-control':'no-store'});
+  }
   if (method === 'GET' && url.pathname === '/readyz') {
     try { db.prepare('SELECT 1 AS ok').get(); return json(res,200,{ready:true,database:'ready',encryption:'configured'}); }
     catch { return json(res,503,{ready:false}); }

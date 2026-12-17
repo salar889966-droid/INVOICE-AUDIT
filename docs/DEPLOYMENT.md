@@ -42,3 +42,7 @@ State-changing browser requests (sign in, register, enquiry form, everything beh
 - `ALLOWED_ORIGINS` is optional: a comma-separated list of extra origins, for example `https://www.audit.operantlabs.io`. Plain `http://` entries are ignored except for localhost. Never add `*`; it is not understood and is ignored.
 - If a request is rejected the server logs one JSON line with `event: "origin_rejected"`, the `receivedOrigin` and the `allowedOrigins`. At start-up it logs `event: "origin_policy"` with the values it is using. Check these lines in the Railway deploy logs when the form says "Origin validation failed".
 - A request with no `Origin` header is accepted on public routes that carry no session (the enquiry form, sign in, register), which are rate limited. Session routes still need a CSRF token, and `/api/bootstrap/complete` requires an `Origin` header.
+
+## Checking which build is live
+
+Open `https://audit.operantlabs.io/api/version` in a browser. It returns the running commit (from Railway's `RAILWAY_GIT_COMMIT_SHA`), the start time, and how `APP_URL` and `ALLOWED_ORIGINS` were read (`appUrlValid`, `appOrigin`, `allowedOrigins`). A 404 means the running build is older than this endpoint. Compare `commitShort` with the latest commit on `main`.
