@@ -38,6 +38,19 @@ before(async () => {
 });
 after(async () => { child.kill('SIGTERM'); await new Promise(r => child.once('exit', r)); await rm(dir, { recursive: true, force: true }); });
 
+test('the version endpoint reports the running build and how the origin policy was read', async () => {
+  const res = await fetch(base + '/api/version', { headers: { origin: SITE } });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.originPolicy.appUrlValid, true);
+  assert.equal(body.originPolicy.appOrigin, SITE);
+  assert.ok(body.originPolicy.allowedOrigins.includes('https://www.audit.operantlabs.io'));
+  assert.equal(body.originPolicy.requestOrigin, SITE);
+  assert.ok(body.features.includes('origin-normalisation'));
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.ok(!JSON.stringify(body).includes(ownerPassword));
+});
+
 test('valid submission from the production origin is stored', async () => {
   const r = await post('/api/enquiries', enquiry(1), { origin: SITE });
   assert.equal(r.status, 201, JSON.stringify(r.body));
